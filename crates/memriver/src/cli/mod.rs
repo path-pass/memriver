@@ -299,8 +299,12 @@ fn hook(args: &args::Hook, inv: &mut Invocation) -> i32 {
 
 /// Runs `argv` (the program name first) and returns the exit code.
 pub fn run(argv: Vec<String>, env: &Env, home: &Path, cwd: &Path, io: &mut Io) -> i32 {
+    // a hook never blocks its harness, which may read exit code 2 as a blocking error: a
+    // hook command line that does not parse says nothing and exits 0 (help still prints)
+    let hook = argv.get(1).is_some_and(|command| command == "hook");
     let cli = match Cli::try_parse_from(normalize_legacy_serve(argv)) {
         Ok(cli) => cli,
+        Err(error) if hook && error.use_stderr() => return 0,
         Err(error) => return usage_error(&error, io),
     };
     if cli.version {

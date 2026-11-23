@@ -1877,3 +1877,268 @@ fn an_index_failure_after_a_move_is_silent_and_the_notice_not_resent() {
     );
     assert_eq!(cd_prompt(&hooks, &b, TRANSCRIPT_B), silent());
 }
+
+// --- lone surrogates in the payload -----------------------------------------------
+
+const LONE: &str = r"\ud83d";
+const STORE_UNREADABLE_HEADER: &str = "project: unavailable — the memory store could not be read; ask the user to run memriver doctor";
+
+/// A registered session at `demo` with five prompts (a Stop is due), and a payload
+/// for every event with `extra` spliced into it as raw JSON members.
+fn due_world() -> (Hooks, PathBuf) {
+    let hooks = hooks();
+    let demo = hooks.dir("demo");
+    hooks.bind("demo", &demo);
+    hooks.start(
+        "claude-code",
+        json!({"cwd": demo, "transcript_path": "/t/a/s.jsonl"}),
+    );
+    for _ in 0..5 {
+        let payload = json!({"cwd": demo, "prompt": "p", "transcript_path": "/t/a/s.jsonl"});
+        hooks.hook("user-prompt-submit", "claude-code", payload);
+    }
+    (hooks, demo)
+}
+
+/// The payload every event reads, with `field` given the raw JSON value `raw` (or, for
+/// `None`, the raw member `raw` added).
+fn spliced(demo: &Path, session_id: &str, field: Option<&str>, raw: &str) -> String {
+    let mut members = [
+        ("session_id", format!("\"{session_id}\"")),
+        ("source", "\"startup\"".to_string()),
+        ("cwd", serde_json::to_string(demo).unwrap()),
+        ("transcript_path", "\"/t/a/s.jsonl\"".to_string()),
+        ("prompt", "\"hi\"".to_string()),
+        ("stop_hook_active", "false".to_string()),
+        ("tool_use_id", "\"toolu_1\"".to_string()),
+    ];
+    let mut extra = String::new();
+    match field {
+        Some(field) => {
+            members
+                .iter_mut()
+                .find(|(name, _)| *name == field)
+                .unwrap()
+                .1 = raw.to_string()
+        }
+        None => extra = format!(", {raw}"),
+    }
+    let body: Vec<String> = members
+        .iter()
+        .map(|(name, value)| format!("\"{name}\": {value}"))
+        .collect();
+    format!("{{{}{extra}}}", body.join(", "))
+}
+
+#[test]
+fn a_lone_surrogate_where_memriver_does_not_read_changes_nothing() {
+    // in a member memriver does not read, in a member's name, deeper down, and a pair
+    for extra in [
+        format!("\"extra\": \"x{LONE}\""),
+        format!("\"ex{LONE}tra\": \"x\""),
+        format!("\"deep\": {{\"prompt\": \"{LONE}\"}}"),
+        r#""pair": "🍵""#.to_string(),
+    ] {
+        let (hooks, demo) = due_world();
+        let run = |event: &str| {
+            let text = spliced(&demo, SID, None, &extra);
+            hooks.raw(event, "claude-code", text.as_bytes(), &[], &hooks.env)
+        };
+        assert!(
+            context(&run("session-start")).contains("project: demo ["),
+            "{extra}"
+        );
+        assert_eq!(run("user-prompt-submit"), silent());
+        let session = hooks.session("claude-code");
+        assert_eq!(
+            session.recent_prompts.last().unwrap().body(),
+            &PromptBody::Text("hi".into())
+        );
+        assert_eq!(run("stop"), nudge(), "{extra}");
+        assert_eq!(run("pre-tool-use"), silent());
+        assert_eq!(call_rows(&hooks).len(), 1, "{extra}");
+        assert_eq!(run("session-end"), silent());
+        assert!(hooks.session("claude-code").ended_at.is_some());
+    }
+}
+
+#[test]
+fn a_prompt_with_a_lone_surrogate_is_counted_as_invalid_and_its_cd_applied() {
+    let (hooks, a) = due_world();
+    let b = hooks.dir("b");
+    let b_id = hooks.bind("b", &b);
+    for (prompt, recorded) in [
+        (
+            format!("\"hi {LONE}\""),
+            PromptBody::Omitted(PromptOmission::Invalid),
+        ),
+        (
+            r#""\ude00 hi""#.to_string(),
+            PromptBody::Omitted(PromptOmission::Invalid),
+        ),
+        // a backslash and text, and a pair: text as written
+        (
+            r#""a \\ud83d b""#.to_string(),
+            PromptBody::Text(r"a \ud83d b".into()),
+        ),
+        (
+            r#""tea 🍵""#.to_string(),
+            PromptBody::Text("tea \u{1f375}".into()),
+        ),
+    ] {
+        let text = spliced(&a, SID, Some("prompt"), &prompt);
+        assert_eq!(
+            hooks.raw(
+                "user-prompt-submit",
+                "claude-code",
+                text.as_bytes(),
+                &[],
+                &hooks.env
+            ),
+            silent()
+        );
+        let session = hooks.session("claude-code");
+        assert_eq!(
+            session.recent_prompts.last().unwrap().body(),
+            &recorded,
+            "{prompt}"
+        );
+    }
+    assert_eq!(hooks.session("claude-code").prompt_count, 9);
+    // the /cd the prompt brings is applied, its notice given
+    let mut moved = spliced(&b, SID, Some("prompt"), &format!("\"go {LONE}\""));
+    moved = moved.replace("/t/a/s.jsonl", "/t/b/s.jsonl");
+    let done = hooks.raw(
+        "user-prompt-submit",
+        "claude-code",
+        moved.as_bytes(),
+        &[],
+        &hooks.env,
+    );
+    assert!(context(&done).starts_with("[memriver] This session moved with /cd"));
+    let session = hooks.session("claude-code");
+    assert_eq!((session.project_id, session.prompt_count), (Some(b_id), 10));
+    assert_eq!(
+        session.recent_prompts.last().unwrap().body(),
+        &PromptBody::Omitted(PromptOmission::Invalid)
+    );
+}
+
+#[test]
+fn a_session_id_or_a_call_id_with_a_lone_surrogate_names_nothing() {
+    let (hooks, demo) = due_world();
+    let before = hooks.files();
+    for event in EVENTS {
+        for id in [format!("x{LONE}"), format!("{LONE}x")] {
+            let text = spliced(&demo, &id, None, "\"n\": 1");
+            assert_eq!(
+                hooks.raw(event, "claude-code", text.as_bytes(), &[], &hooks.env),
+                silent(),
+                "{event}"
+            );
+        }
+        // the session's own id with a lone surrogate added is not the session
+        let text = spliced(&demo, &format!("{SID}{LONE}"), None, "\"n\": 1");
+        assert_eq!(
+            hooks.raw(event, "claude-code", text.as_bytes(), &[], &hooks.env),
+            silent(),
+            "{event}"
+        );
+    }
+    assert_eq!(hooks.files(), before);
+    let text = spliced(
+        &demo,
+        SID,
+        Some("tool_use_id"),
+        &format!("\"toolu_{LONE}\""),
+    );
+    assert_eq!(
+        hooks.raw(
+            "pre-tool-use",
+            "claude-code",
+            text.as_bytes(),
+            &[],
+            &hooks.env
+        ),
+        silent()
+    );
+    assert!(call_rows(&hooks).is_empty());
+}
+
+#[test]
+fn a_directory_or_transcript_path_with_a_lone_surrogate_writes_nothing() {
+    // the store-unavailable context from SessionStart, silence from the others, and
+    // nothing written by any of them -- a new session, the due one, and a /cd alike
+    for field in ["cwd", "transcript_path"] {
+        let (hooks, demo) = due_world();
+        let other = hooks.dir("other");
+        hooks.bind("other", &other);
+        let before = hooks.files();
+        let value = match field {
+            "cwd" => format!("\"{}{LONE}\"", other.display()),
+            _ => format!("\"/t/b/s.jsonl{LONE}\""),
+        };
+        for session_id in [SID, "new"] {
+            for source in ["startup", "resume", "compact"] {
+                let text = spliced(&demo, session_id, Some(field), &value)
+                    .replace("\"startup\"", &format!("\"{source}\""));
+                let done = hooks.raw(
+                    "session-start",
+                    "claude-code",
+                    text.as_bytes(),
+                    &[],
+                    &hooks.env,
+                );
+                let shown = context(&done);
+                assert_eq!(
+                    line_after_begin(&shown),
+                    STORE_UNREADABLE_HEADER,
+                    "{field} {session_id} {source}"
+                );
+                let expected = match source {
+                    "compact" => compact_context(STORE_UNREADABLE_HEADER, "(no memories yet)"),
+                    _ => normal_context(STORE_UNREADABLE_HEADER, "(no memories yet)"),
+                };
+                assert_eq!(shown, expected);
+                for event in &EVENTS[1..] {
+                    let done = hooks.raw(event, "claude-code", text.as_bytes(), &[], &hooks.env);
+                    assert_eq!(done, silent(), "{field} {event} {session_id}");
+                }
+            }
+        }
+        assert_eq!(hooks.files(), before, "{field}");
+        // an older store is still answered with silence
+        hooks
+            .sql()
+            .execute_batch("PRAGMA user_version = 5")
+            .unwrap();
+        let text = spliced(&demo, SID, Some(field), &value);
+        assert_eq!(
+            hooks.raw(
+                "session-start",
+                "claude-code",
+                text.as_bytes(),
+                &[],
+                &hooks.env
+            ),
+            silent()
+        );
+    }
+}
+
+#[test]
+fn a_source_with_a_lone_surrogate_is_no_source_that_starts_afresh() {
+    let hooks = hooks();
+    let demo = hooks.dir("demo");
+    hooks.bind("demo", &demo);
+    let text = spliced(&demo, SID, Some("source"), &format!("\"startup{LONE}\""));
+    let done = hooks.raw(
+        "session-start",
+        "claude-code",
+        text.as_bytes(),
+        &[],
+        &hooks.env,
+    );
+    assert!(context(&done).starts_with("[memriver] This session is not registered yet."));
+    assert_eq!(hooks.session("claude-code").status, SessionStatus::Pending);
+}

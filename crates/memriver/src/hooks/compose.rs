@@ -270,6 +270,41 @@ mod tests {
     }
 
     #[test]
+    fn a_cut_of_exactly_the_limit_keeps_its_lines_and_one_more_unit_keeps_one_fewer() {
+        // k kept lines, their line breaks and the count line together take exactly the
+        // limit; the lines after them are too long to follow
+        let (k, total) = (3, 40);
+        for harness in BOTH {
+            let wrapper = measure(harness, &compose("project: x", None, harness, None));
+            let notice = measure(harness, &omitted_line(total - k));
+            let room = INLINE_LIMIT - wrapper - notice - k;
+            let rest: Vec<String> = (k..total)
+                .map(|n| format!("- [user] r{n:02}: {}", "x".repeat(400)))
+                .collect();
+            for (extra, kept) in [(0, k), (1, k - 1)] {
+                // three lines whose lengths add up to the room left, plus `extra`
+                let mut lines: Vec<String> = (0..k)
+                    .map(|n| format!("- [user] a{n}: {}", "y".repeat(room / k - 14)))
+                    .collect();
+                let used: usize = lines.iter().map(|line| measure(harness, line)).sum();
+                lines[k - 1].push_str(&"z".repeat(room - used + extra));
+                let body = [lines.clone(), rest.clone()].concat().join("\n");
+                let text = compose(&format!("project: x\n{body}"), None, harness, None);
+                let shown = body_of(&text);
+                assert_eq!(
+                    shown[..shown.len() - 1],
+                    lines[..kept],
+                    "{harness:?} +{extra}"
+                );
+                assert_eq!(shown[kept], omitted_line(total - kept));
+                if extra == 0 {
+                    assert_eq!(measure(harness, &text), INLINE_LIMIT);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn kept_may_be_zero() {
         // a notice that alone takes the budget: no entry is kept, the count says all
         let notice = "n".repeat(INLINE_LIMIT);

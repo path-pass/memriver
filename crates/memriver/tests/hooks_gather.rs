@@ -107,3 +107,68 @@ fn a_hook_without_a_working_directory_is_silent() {
             .starts_with("memriver: cannot determine the current directory: ")
     );
 }
+
+/// `memriver <args>` through the library entry, with a payload on stdin.
+fn hook_line(args: &[&str]) -> (i32, String, String) {
+    let sandbox = Sandbox::new();
+    let argv = std::iter::once("memriver")
+        .chain(args.iter().copied())
+        .map(str::to_string)
+        .collect();
+    let (mut stdin, mut stdout, mut stderr) = (PAYLOAD, Vec::new(), Vec::new());
+    let mut io = memriver::cli::Io {
+        stdin: &mut stdin,
+        stdin_is_tty: false,
+        stdout: &mut stdout,
+        stderr: &mut stderr,
+    };
+    let code = memriver::cli::run(
+        argv,
+        &sandbox.env(),
+        &sandbox.home,
+        sandbox.dir.path(),
+        &mut io,
+    );
+    assert!(!sandbox.root.exists());
+    (
+        code,
+        String::from_utf8(stdout).unwrap(),
+        String::from_utf8(stderr).unwrap(),
+    )
+}
+
+#[test]
+fn a_hook_command_line_that_does_not_parse_is_silent_and_exits_0() {
+    // each kind of usage error: a harness may read exit code 2 as a blocking error
+    for args in [
+        &["hook", "stop"][..],                                // no --harness
+        &["hook", "stop", "--harness", "codex", "--nothing"], // an unknown option
+        &["hook", "stop", "--harness", "cursor"],             // an unknown harness
+        &["hook", "begin", "--harness", "codex"],             // an unknown event
+        &["hook", "--harness", "codex"],                      // no event
+        &["hook"],                                            // nothing at all
+        &["hook", "stop", "extra", "--harness", "codex"],     // one word too many
+        &["hook", "stop", "--harness", "codex", "--root"],    // an option without its value
+        &["hook", "stop", "--harness"],
+    ] {
+        assert_eq!(
+            hook_line(args),
+            (0, String::new(), String::new()),
+            "{args:?}"
+        );
+    }
+    // any other command keeps its usage error
+    let (code, stdout, stderr) = hook_line(&["list", "--nothing"]);
+    assert_eq!((code, stdout.as_str()), (2, ""));
+    assert!(stderr.starts_with("error: "), "{stderr}");
+    // the word in another place is no hook
+    assert_eq!(hook_line(&["search", "hook", "--nothing"]).0, 2);
+}
+
+#[test]
+fn a_hook_command_line_that_does_not_parse_is_silent_through_the_binary() {
+    let sandbox = Sandbox::new();
+    let mut command = isolated_command(&sandbox, binary());
+    command.args(["hook", "user-prompt-submit", "--harness", "kiro"]);
+    assert_silent(&fed(command), &sandbox);
+}

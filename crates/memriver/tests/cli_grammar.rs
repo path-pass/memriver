@@ -107,10 +107,8 @@ fn the_commands_of_later_work_are_parsed_and_say_they_are_not_built() {
 #[test]
 fn a_value_outside_a_commands_choices_is_a_usage_error() {
     for args in [
+        // a hook's own usage errors are silent: tests/hooks_gather.rs
         &["serve", "--harness", "vim"][..],
-        &["hook", "session-start", "--harness", "cursor"],
-        &["hook", "session-start"],
-        &["hook", "start", "--harness", "codex"],
         &["install", "--harness", "codex", "--all"],
         &["uninstall", "--clean-uv-cache"],
         &["doctor", "--stale-days", "0"],

@@ -9,12 +9,14 @@ use memriver_core::models::session::{Harness, MoveOutcome};
 use memriver_core::settings::HEADER_FIELD_CHARS;
 
 use super::compose::compose;
+use super::payload::Payload;
 use super::{
-    HookResult, INVALID_INPUT, Place, STORE_UNAVAILABLE, additional_context, object, session_key,
-    text,
+    HookResult, INVALID_INPUT, Place, STORE_UNAVAILABLE, additional_context, session_key,
+    unwritable,
 };
 use crate::cli::views::visible;
 use crate::protocol_text::{MOVE_SOURCE_NONE, Moved, move_notice, pending_notice, project_phrase};
+use memriver_core::application::contexts::unavailable_context;
 
 /// A stored name or directory as a notice shows it: neutralised, cut like a header field.
 pub(super) fn field(text: &str) -> String {
@@ -100,7 +102,7 @@ pub(super) fn index(services: &Services, context: &ProjectContext) -> Result<Str
 }
 
 pub(super) fn session_start(harness: Harness, payload: &str, place: &Place) -> HookResult {
-    let Some(payload) = object(payload) else {
+    let Some(payload) = Payload::parse(payload) else {
         return HookResult::stderr(INVALID_INPUT);
     };
     let Some(key) = session_key(harness, &payload) else {
@@ -114,14 +116,21 @@ pub(super) fn session_start(harness: Harness, payload: &str, place: &Place) -> H
     if !services.session.store_exists() {
         return HookResult::default();
     }
-    let source = text(&payload, "source").unwrap_or("");
+    let source = payload.text("source").unwrap_or("");
     let composed = || -> Result<String, CoreError> {
+        if unwritable(&payload) {
+            // nothing is written: the store's version is still asked, so an older store
+            // stays silent, and the agent is told the store cannot be read
+            services.session.session_context(Some(&key))?;
+            let index = index(&services, &unavailable_context(Some(key.clone())))?;
+            return Ok(compose(&index, Some(source), harness, None));
+        }
         let StartOutcome { context, moved } = services.session.start_session(
             &key,
             source,
             &place.entry_dir(harness, &payload),
-            text(&payload, "transcript_path"),
-            text(&payload, "cwd"),
+            payload.text("transcript_path"),
+            payload.text("cwd"),
         )?;
         let notice = notice(&services, &context, moved.as_ref())?;
         let index = index(&services, &context)?;

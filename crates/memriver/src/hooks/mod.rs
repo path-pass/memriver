@@ -21,6 +21,7 @@
 
 pub mod compose;
 mod others;
+mod payload;
 mod session_start;
 
 use std::cell::Cell;
@@ -33,7 +34,9 @@ use memriver_core::settings::{
     Env, Settings, SettingsError, env_settings, load_settings, located_root, storage_root,
 };
 use memriver_core::{Services, build_services};
-use serde_json::{Map, Value};
+use serde_json::Value;
+
+use payload::Payload;
 
 pub use crate::cli::args::HookEvent as Event;
 
@@ -124,21 +127,22 @@ fn additional_context(event_name: &str, text: String) -> Value {
     })
 }
 
-/// The payload as an object, or None: anything that is no JSON object names nothing.
-fn object(payload: &str) -> Option<Map<String, Value>> {
-    match serde_json::from_str(payload) {
-        Ok(Value::Object(object)) => Some(object),
-        _ => None,
+/// The payload's session, or None for an id that names none. An id that held a lone
+/// surrogate names none: the Python implementation finds it unprintable.
+fn session_key(harness: Harness, payload: &Payload) -> Option<SessionKey> {
+    if payload.mended("session_id") {
+        return None;
     }
+    SessionKey::new(harness, payload.text("session_id")?).ok()
 }
 
-fn text<'a>(payload: &'a Map<String, Value>, name: &str) -> Option<&'a str> {
-    payload.get(name).and_then(Value::as_str)
-}
-
-/// The payload's session, or None for an id that names none.
-fn session_key(harness: Harness, payload: &Map<String, Value>) -> Option<SessionKey> {
-    SessionKey::new(harness, text(payload, "session_id")?).ok()
+/// Whether the payload's directory or transcript path held a lone surrogate. The
+/// Python implementation fails wherever it would store or resolve such a path; here the
+/// event writes nothing at all instead (spec §6 item 12): SessionStart hands the agent
+/// the context of a store that cannot be read, the others say nothing. Real paths never
+/// hold one.
+fn unwritable(payload: &Payload) -> bool {
+    payload.mended("cwd") || payload.mended("transcript_path")
 }
 
 /// What one invocation is given besides its event and payload.
@@ -181,7 +185,7 @@ impl Place<'_> {
     /// The registration entry: `--project-dir` > Claude Code's `CLAUDE_PROJECT_DIR` when
     /// absolute > the payload's `cwd` > the process's. Only a session with no row uses
     /// it. A relative one is read from the working directory.
-    fn entry_dir(&self, harness: Harness, payload: &Map<String, Value>) -> String {
+    fn entry_dir(&self, harness: Harness, payload: &Payload) -> String {
         let claude = match harness {
             Harness::ClaudeCode => self
                 .env
@@ -190,7 +194,7 @@ impl Place<'_> {
                 .map(PathBuf::from),
             Harness::Codex => None,
         };
-        let entry = match (self.project_dir, claude, text(payload, "cwd")) {
+        let entry = match (self.project_dir, claude, payload.text("cwd")) {
             (Some(dir), _, _) => self.cwd.join(dir),
             (None, Some(dir), _) => dir,
             (None, None, Some(dir)) => self.cwd.join(dir),

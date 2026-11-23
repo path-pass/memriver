@@ -6,15 +6,16 @@ use memriver_core::models::session::{Harness, is_call_id};
 use serde_json::{Value, json};
 
 use super::compose::compose;
+use super::payload::Payload;
 use super::session_start::{index, notice, pending};
-use super::{HookResult, Place, additional_context, object, session_key, text};
+use super::{HookResult, Place, additional_context, session_key, unwritable};
 use crate::protocol_text::STOP_NUDGE;
 
 /// Counts and records one prompt. Says something only after a `/cd` that changed the
 /// session's project (the notice and the new index) or when this prompt created a
 /// pending row (the pending notice alone). Never a message: the prompt must not leak.
 pub(super) fn user_prompt_submit(harness: Harness, payload: &str, place: &Place) -> HookResult {
-    let Some(payload) = object(payload) else {
+    let Some(payload) = Payload::parse(payload) else {
         return HookResult::default();
     };
     // a Codex sub-agent's prompt is not the user's: never recorded or counted
@@ -29,16 +30,19 @@ pub(super) fn user_prompt_submit(harness: Harness, payload: &str, place: &Place)
         Ok(services) => services,
         Err(error) => return HookResult::settings(&error),
     };
-    if !services.session.store_exists() {
+    if !services.session.store_exists() || unwritable(&payload) {
         return HookResult::default();
     }
+    // a prompt that held a lone surrogate cannot be stored as text: the Python
+    // implementation records it as invalid, as a prompt that is no text
+    let prompt = payload.get("prompt").filter(|_| !payload.mended("prompt"));
     let said = || -> Result<Option<String>, CoreError> {
         let observed = services.session.observe_prompt(
             &key,
-            payload.get("prompt"),
+            prompt,
             &place.entry_dir(harness, &payload),
-            text(&payload, "transcript_path"),
-            text(&payload, "cwd"),
+            payload.text("transcript_path"),
+            payload.text("cwd"),
         )?;
         let context = &observed.context;
         if let Some(moved) = observed.moved.as_ref().filter(|moved| moved.changed()) {
@@ -65,9 +69,12 @@ pub(super) fn user_prompt_submit(harness: Harness, payload: &str, place: &Place)
 /// due. The loop guard is the only thing between a nudge and a hook that blocks every
 /// Stop, so a missing key, a string "false" or an unreadable payload ends the session.
 pub(super) fn stop(harness: Harness, payload: &str, place: &Place) -> HookResult {
-    let Some(payload) = object(payload) else {
+    let Some(payload) = Payload::parse(payload) else {
         return HookResult::default();
     };
+    if unwritable(&payload) {
+        return HookResult::default();
+    }
     if payload.get("stop_hook_active") != Some(&Value::Bool(false)) {
         return HookResult::default();
     }
@@ -86,15 +93,17 @@ pub(super) fn stop(harness: Harness, payload: &str, place: &Place) -> HookResult
 
 /// Records the end; silent whatever happens, but for a settings error.
 pub(super) fn session_end(harness: Harness, payload: &str, place: &Place) -> HookResult {
-    let key = object(payload).and_then(|payload| session_key(harness, &payload));
-    let Some(key) = key else {
+    let Some(payload) = Payload::parse(payload) else {
+        return HookResult::default();
+    };
+    let Some(key) = session_key(harness, &payload) else {
         return HookResult::default();
     };
     let services = match place.services() {
         Ok(services) => services,
         Err(error) => return HookResult::settings(&error),
     };
-    if services.session.store_exists() {
+    if services.session.store_exists() && !unwritable(&payload) {
         let _ = services.session.end_session(&key);
     }
     HookResult::default()
@@ -109,16 +118,22 @@ pub(super) fn pre_tool_use(harness: Harness, payload: &str, place: &Place) -> Ho
     if harness != Harness::ClaudeCode {
         return HookResult::default();
     }
-    let Some(payload) = object(payload) else {
+    let Some(payload) = Payload::parse(payload) else {
         return HookResult::default();
     };
-    let call_id = text(&payload, "tool_use_id").filter(|id| is_call_id(id));
+    if unwritable(&payload) {
+        return HookResult::default();
+    }
+    // a call id that held a lone surrogate is no id, as the Python implementation finds
+    let call_id = payload
+        .text("tool_use_id")
+        .filter(|id| is_call_id(id) && !payload.mended("tool_use_id"));
     if let (Some(key), Some(call_id)) = (session_key(harness, &payload), call_id) {
         // a missing store stays missing: the write is a no-op without one
         if let Some(services) = place.light_services() {
             let _ = services
                 .session
-                .record_tool_call(&key, call_id, text(&payload, "cwd"));
+                .record_tool_call(&key, call_id, payload.text("cwd"));
         }
     }
     HookResult::default()

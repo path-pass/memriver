@@ -126,6 +126,18 @@ for n in range(260):
     case.assert_same_store()
 
 
+def due(case: Case, session: str = "due") -> Path:
+    """A session registered in `proj` with the prompts that make a Stop nudge due, made
+    while no setting is broken. Returns `proj`."""
+    proj = case.work / "proj"
+    hook(case, SESSION_START, "claude-code",
+         {"session_id": session, "source": "startup", "cwd": str(proj)}, proj)
+    for _ in range(5):
+        hook(case, "user-prompt-submit", "claude-code",
+             {"session_id": session, "prompt": "next", "cwd": str(proj)}, proj)
+    return proj
+
+
 @pytest.mark.parametrize(("name", "text", "env"), [
     ("a boolean where a number belongs", "max_body_chars = true\n", None),
     ("a default above the max", "search_limit_default = 9\nsearch_limit_max = 3\n", None),
@@ -135,18 +147,66 @@ for n in range(260):
 ])
 def test_a_settings_error_is_the_same_line_and_exit_1(case: Case, name: str, text: str,
                                                       env: dict[str, str] | None) -> None:
+    proj = due(case)
     for side in (case.py, case.rs):
         (side.root / "settings.toml").write_text(text)
-    proj = case.work / "proj"
     payload = {"session_id": "bad-settings", "source": "startup", "cwd": str(proj),
                "prompt": "hi", "stop_hook_active": False, "tool_use_id": "toolu_1"}
     for event in (SESSION_START, "user-prompt-submit", "session-end"):
         py, _ = hook(case, event, "claude-code", payload, proj, code=1, extra_env=env)
         assert py.stderr.startswith(b"memriver: settings.toml") or py.stderr.startswith(
             b"memriver: environment"), py.stderr
-    # Stop and PreToolUse read no setting
-    for event in ("stop", "pre-tool-use"):
-        hook(case, event, "claude-code", payload, proj, extra_env=env)
+    # Stop and PreToolUse read the variables and never the file: on a due session a bad
+    # file leaves the nudge and the record, a bad variable takes both away
+    py, _ = hook(case, "stop", "claude-code", {"session_id": "due", "stop_hook_active": False},
+                 proj, extra_env=env)
+    assert (py.stdout != b"") == (env is None), py
+    py, _ = hook(case, "pre-tool-use", "claude-code",
+                 {"session_id": "due", "tool_use_id": "toolu_1", "cwd": str(proj)}, proj,
+                 extra_env=env)
+    case.assert_same_store()
+
+
+@pytest.mark.parametrize(("env", "nudged"), [
+    ({"memriver_tags_max": "-1"}, False),          # a variable is matched in any case
+    ({"MEMRIVER_NOT_A_SETTING": "x"}, True),        # one that names no setting is ignored
+    ({"MEMRIVER_INDEX_BUDGET_LINES": "7"}, True),   # a valid one changes nothing here
+])
+def test_stop_reads_the_variables_as_python_does(case: Case, env: dict[str, str],
+                                                 nudged: bool) -> None:
+    proj = due(case)
+    py, _ = hook(case, "stop", "claude-code", {"session_id": "due", "stop_hook_active": False},
+                 proj, extra_env=env)
+    assert (py.stdout != b"") == nudged, py
+    case.assert_same_store()
+
+
+def test_a_lone_surrogate_where_both_read_it_alike(case: Case) -> None:
+    """A lone surrogate escape (what JSON.stringify writes for half an emoji) in a member
+    memriver does not read, in a member's name, in the prompt, the session id, the call
+    id or the source: both implementations answer alike. (In `cwd` or `transcript_path`
+    this version writes nothing at all -- a listed difference, tested in Rust.)"""
+    lone = "\ud83d"
+    proj = due(case)
+    other = case.work / "other"
+
+    def send(event: str, harness: str = "claude-code", **members: object) -> Completed:
+        payload = {"session_id": "due", "source": "startup", "cwd": str(proj), "prompt": "hi",
+                   "stop_hook_active": False, "tool_use_id": "toolu_1", **members}
+        py, _ = hook(case, event, harness, json.dumps(payload), proj)
+        return py
+
+    for event in (SESSION_START, "user-prompt-submit", "stop", "pre-tool-use", "session-end"):
+        send(event, extra="x" + lone)
+        send(event, **{"ex" + lone + "tra": "x"})
+        send(event, session_id="due" + lone)
+        send(event, deep={"prompt": lone}, pair="\U0001f375")
+    for prompt in ("hi " + lone, "\ude00 hi", "a \\ud83d b", "tea \U0001f375"):
+        send("user-prompt-submit", session_id="p", prompt=prompt)
+    send("pre-tool-use", tool_use_id="toolu_" + lone)
+    send("pre-tool-use", tool_use_id="toolu_2", extra=lone)
+    py = send(SESSION_START, session_id="fresh", source="startup" + lone, cwd=str(other))
+    assert additional_context(py).startswith("[memriver] This session is not registered yet.")
     case.assert_same_store()
 
 
