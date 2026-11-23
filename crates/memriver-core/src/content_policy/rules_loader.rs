@@ -442,6 +442,16 @@ pub fn load_rules(sources: &[&str]) -> Result<Vec<Rule>, String> {
             };
             let pattern = rewrite(&expanded, entropy.map(|_| rule.secret_group))
                 .map_err(|err| named(&err))?;
+            let pattern = if rule.id == "generic-api-key" {
+                let middle = r"(?:[ \t[:word:].-]{0,20})";
+                if !pattern.contains(middle) {
+                    return Err(named(&"expected the middle word class"));
+                }
+                // Disable case folding so the class excludes U+0345, as Python does.
+                pattern.replacen(middle, r"(?-i:[ \t\p{L}\p{N}_.-]{0,20})", 1)
+            } else {
+                pattern
+            };
             Ok(Rule {
                 pattern,
                 entropy,
@@ -465,6 +475,19 @@ mod tests {
 
     fn shipped() -> Vec<Rule> {
         load_rules(&[MEMRIVER, GITLEAKS]).unwrap()
+    }
+
+    #[test]
+    fn generic_api_key_without_the_expected_middle_class_fails_to_load() {
+        let source = r#"
+[[rules]]
+id = "generic-api-key"
+regex = '''(?i)token(?:[ \t\w.-]{0,19})=\w+'''
+"#;
+        assert_eq!(
+            load_rules(&[source]).unwrap_err(),
+            "rule generic-api-key: expected the middle word class"
+        );
     }
 
     /// The shipped rules with their patterns as the rule files write them.

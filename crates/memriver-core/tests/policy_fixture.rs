@@ -47,3 +47,18 @@ fn all_785_recorded_verdicts_equal_python() {
     }
     assert_eq!(checked, 785);
 }
+
+#[test]
+fn generic_api_key_matches_unicode_in_the_field_suffix() {
+    let shipped = Policy::embedded().with_cache(KEEP);
+    for line in include_str!("fixtures/policy_generic_api_key.jsonl").lines() {
+        let sample: serde_json::Value = serde_json::from_str(line).expect("a fixture line");
+        let verdict = shipped.check(&shown(&sample["text_hex"]), 8000);
+        assert_eq!(
+            verdict.map(|rejection| rejection.rule_id).as_deref(),
+            sample["rust"].as_str(),
+            "{}",
+            sample["name"]
+        );
+    }
+}

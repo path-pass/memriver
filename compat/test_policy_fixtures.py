@@ -1,4 +1,4 @@
-"""The three content-policy fixtures of the Rust tests say what the Python implementation
+"""The content-policy fixtures of the Rust tests say what the Python implementation
 answers: asked again here, line by line, so a fixture that drifts from Python -- or a
 Python that starts answering differently -- fails."""
 
@@ -31,6 +31,14 @@ def test_the_recorded_inputs_get_the_recorded_verdicts():
         assert verdict(text, row["max_chars"], row["rules"]) == row["verdict"], text[:80]
     assert sum(row["rules"] is not None for row in rows) == 11
     assert {"empty", "too-large", None} <= {row["verdict"] for row in rows}
+
+
+def test_generic_api_key_unicode_samples_state_what_python_answers():
+    rows = _rows("policy_generic_api_key.jsonl")
+    assert len(rows) == 4
+    for row in rows:
+        assert verdict(shown(row)) == row["python"], row["name"]
+        assert row["difference"] == ("a" if row["python"] != row["rust"] else None), row["name"]
 
 
 def test_the_ascii_matrix_is_what_python_answers():
