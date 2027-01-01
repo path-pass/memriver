@@ -86,6 +86,9 @@ def _exists(target: str, repo: Path) -> bool:
     repo = repo.resolve()
     kind, _, rest = target.partition(":")
     parts = rest.split("::")
+    # an absolute part would replace the directory it is joined to
+    if any(Path(part).is_absolute() for part in parts):
+        return False
     if kind == "compat" and len(parts) == 2:
         path = repo / "compat" / parts[0]
         return _file_in(path, repo / "compat") and re.search(

@@ -201,6 +201,8 @@ def test_a_target_names_only_files_of_this_repository(tmp_path):
         "rust:memriver-core::src/./lib::real",                          # not a module's name
         f"compat:{outside}/test_o.py::test_out",
         "compat:linked.py::test_out",
+        f"rust:memriver-core::{crate}/src/lib.rs::real",                # absolute, in the checkout
+        f"compat:{repo}/compat/test_x.py::test_real",
     ]
     accepted = ["rust:memriver-core::real", "rust:memriver-core::src/lib.rs::real", "compat:test_x.py::test_real"]
     ledger = "".join(f"x.py::test_{n} -> {target}\n" for n, target in enumerate(refused + accepted))
