@@ -16,8 +16,10 @@ fn binary() -> &'static Path {
     Path::new(env!("CARGO_BIN_EXE_memriver"))
 }
 
-fn fed(mut command: Command) -> Output {
-    use std::io::Write;
+/// A child that exits before it reads closes the pipe, and the write then fails with
+/// BrokenPipe: what it printed and its exit code are still the answer.
+fn fed(mut command: Command, payload: &[u8]) -> Output {
+    use std::io::{ErrorKind, Write};
     use std::process::Stdio;
     let mut child = command
         .stdin(Stdio::piped())
@@ -25,7 +27,10 @@ fn fed(mut command: Command) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(PAYLOAD).unwrap();
+    match child.stdin.take().unwrap().write_all(payload) {
+        Err(error) if error.kind() == ErrorKind::BrokenPipe => {}
+        written => written.unwrap(),
+    }
     child.wait_with_output().unwrap()
 }
 
@@ -45,6 +50,15 @@ fn assert_silent(output: &Output, sandbox: &Sandbox) {
 }
 
 #[test]
+fn a_child_that_exits_before_reading_its_input_is_no_failure() {
+    // more than a pipe holds: the write cannot end before the child has closed its side
+    let sandbox = Sandbox::new();
+    let command = isolated_command(&sandbox, Path::new("/usr/bin/true"));
+    let output = fed(command, &vec![b' '; 1 << 20]);
+    assert_silent(&output, &sandbox);
+}
+
+#[test]
 fn a_hook_with_an_argument_that_is_not_utf8_is_silent() {
     for event in ["session-start", "stop"] {
         let sandbox = Sandbox::new();
@@ -54,7 +68,7 @@ fn a_hook_with_an_argument_that_is_not_utf8_is_silent() {
         command
             .args(["hook", event, "--harness", "claude-code", "--root"])
             .arg(&root);
-        assert_silent(&fed(command), &sandbox);
+        assert_silent(&fed(command, PAYLOAD), &sandbox);
     }
 }
 
@@ -66,7 +80,7 @@ fn a_hook_with_a_memriver_variable_that_is_not_utf8_is_silent() {
         command
             .env("MEMRIVER_MAX_BODY_CHARS", OsStr::from_bytes(b"\xff"))
             .args(["hook", event, "--harness", "codex"]);
-        assert_silent(&fed(command), &sandbox);
+        assert_silent(&fed(command, PAYLOAD), &sandbox);
     }
 }
 
@@ -89,7 +103,7 @@ fn a_hook_without_a_working_directory_is_silent() {
             .arg(&gone)
             .arg(binary())
             .arg(event);
-        assert_silent(&fed(command), &sandbox);
+        assert_silent(&fed(command, PAYLOAD), &sandbox);
         assert!(!gone.exists());
     }
     let mut command = isolated_command(&sandbox, Path::new("/bin/sh"));
@@ -170,5 +184,5 @@ fn a_hook_command_line_that_does_not_parse_is_silent_through_the_binary() {
     let sandbox = Sandbox::new();
     let mut command = isolated_command(&sandbox, binary());
     command.args(["hook", "user-prompt-submit", "--harness", "kiro"]);
-    assert_silent(&fed(command), &sandbox);
+    assert_silent(&fed(command, PAYLOAD), &sandbox);
 }
