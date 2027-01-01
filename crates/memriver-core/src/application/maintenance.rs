@@ -146,9 +146,9 @@ fn duplicates(report: &StoreReport, threshold: f64) -> Vec<DiagnosticFinding> {
         .map(|entry| trigrams(&entry.memory.body))
         .collect();
     let mut findings = Vec::new();
-    // ponytail: O(n^2) pairwise scan over the whole store, no comparison cap -- local-store
-    // scale keeps this sub-second. Re-enter with time-bounding or MinHash if team-scale
-    // stores make it slow.
+    // ponytail: O(n^2) pairwise scan over the whole store, no comparison cap: about nine
+    // seconds for 1,500 memories of 400 characters. Re-enter with time-bounding or MinHash
+    // if stores of that size become usual.
     for (first, grams_a) in grams.iter().enumerate() {
         for (second, grams_b) in grams.iter().enumerate().skip(first + 1) {
             if grams_a.is_empty() || grams_b.is_empty() {
