@@ -5,6 +5,8 @@ mod server;
 mod stdio;
 #[cfg(test)]
 mod test_store;
+#[cfg(test)]
+mod tests;
 pub mod tools;
 
 use std::io::Write as _;
@@ -12,8 +14,9 @@ use std::path::Path;
 
 use memriver_core::Services;
 use memriver_core::settings::Env;
-use rmcp::ServiceExt;
 use rmcp::service::ServerInitializeError;
+use rmcp::transport::Transport;
+use rmcp::{RoleServer, ServiceExt};
 
 use crate::cli::args::AnyHarness;
 use server::Server;
@@ -39,24 +42,28 @@ pub fn serve(
     let Ok(runtime) = runtime else {
         return failed();
     };
-    let code = runtime.block_on(async {
-        let running = server.running.clone();
-        let stdio = Stdio::new(server.lost.clone(), running.clone());
-        let code = match server.serve(stdio).await {
-            Ok(service) => match service.waiting().await {
-                Ok(_) => 0,
-                Err(_) => failed(),
-            },
-            // the client left before it set up a session: that is no failure
-            Err(ServerInitializeError::ConnectionClosed(_)) => 0,
-            Err(_) => failed(),
-        };
-        running.close();
-        running.wait().await;
-        code
-    });
+    let stdio = Stdio::new(server.lost.clone(), server.running.clone());
+    let code = runtime.block_on(until_done(server, stdio));
     // not a plain drop: that waits for the read of stdin that may still be pending
     runtime.shutdown_background();
+    code
+}
+
+/// Speaks over `transport` until the connection ends, and then waits for every tool that
+/// has started and every answer handed over.
+async fn until_done(server: Server, transport: impl Transport<RoleServer> + 'static) -> i32 {
+    let running = server.running.clone();
+    let code = match server.serve(transport).await {
+        Ok(service) => match service.waiting().await {
+            Ok(_) => 0,
+            Err(_) => failed(),
+        },
+        // the client left before it set up a session: that is no failure
+        Err(ServerInitializeError::ConnectionClosed(_)) => 0,
+        Err(_) => failed(),
+    };
+    running.close();
+    running.wait().await;
     code
 }
 

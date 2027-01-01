@@ -1,8 +1,9 @@
 //! How calls are let in, in one process: over a pair of channels, which rmcp takes as a
 //! transport, with the real tools over a real store.
 
-use std::sync::{Mutex, RwLock};
-use std::time::Duration;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::time::{Duration, Instant};
 
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
@@ -16,18 +17,25 @@ use crate::mcp::test_store::{Store, store};
 
 const DEADLINE: Duration = Duration::from_secs(20);
 
-/// Every write asks it before its transaction: it notes the text and waits until the test
-/// opens it. (A lock on the store would do the same for 5 s only; then the writes fail.)
+/// Every write asks it before its transaction: it notes the text and waits while the test
+/// keeps it shut. (A lock on the store would do the same for 5 s only; then the writes
+/// fail.) After the deadline it opens by itself: then the test fails and does not hang.
 #[derive(Clone, Default)]
 struct Gate {
     began: Arc<Mutex<Vec<String>>>,
-    shut: Arc<RwLock<()>>,
+    shut: Arc<AtomicBool>,
 }
 
 impl ContentClassifier for Gate {
     fn classify(&self, text: &str, _changed_by: &str) -> Verdict {
         self.began.lock().unwrap().push(text.trim().to_string());
-        let _open = self.shut.read().unwrap();
+        let end = Instant::now() + DEADLINE;
+        while self.shut.load(Relaxed) {
+            if Instant::now() > end {
+                self.shut.store(false, Relaxed);
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
         Verdict::Allowed
     }
 }
@@ -101,8 +109,6 @@ impl Client {
     }
 }
 
-// Only tools wait for the gate, never the thread the protocol runs on.
-#[allow(clippy::await_holding_lock, clippy::readonly_write_lock)]
 #[tokio::test]
 async fn forty_bodies_at_once_and_a_ping_is_answered_meanwhile() {
     let (store, gate) = (store(), Gate::default());
@@ -110,7 +116,7 @@ async fn forty_bodies_at_once_and_a_ping_is_answered_meanwhile() {
     let (bodies, running) = (server.bodies.clone(), server.running.clone());
     assert_eq!(bodies.available_permits(), 40);
     let mut client = Client::start(server).await;
-    let shut = gate.shut.write().unwrap();
+    gate.shut.store(true, Relaxed);
     for n in 1..=41 {
         client.write(n, &format!("{n:02}"));
     }
@@ -126,7 +132,7 @@ async fn forty_bodies_at_once_and_a_ping_is_answered_meanwhile() {
     client.ping().await;
     assert_eq!((running.len(), gate.began().len()), (40, 40));
     assert_eq!(bodies_stored(&store), [""; 0]);
-    drop(shut);
+    gate.shut.store(false, Relaxed);
     let mut answered = Vec::new();
     for _ in 0..41 {
         let answer = client.hear().await;
