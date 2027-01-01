@@ -128,7 +128,7 @@ pub(super) fn session_start(harness: Harness, payload: &str, place: &Place) -> H
         let StartOutcome { context, moved } = services.session.start_session(
             &key,
             source,
-            &place.entry_dir(harness, &payload),
+            place.entry_dir(harness, &payload),
             payload.text("transcript_path"),
             payload.text("cwd"),
         )?;

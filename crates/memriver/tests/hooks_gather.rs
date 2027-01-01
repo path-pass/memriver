@@ -166,6 +166,46 @@ fn a_memriver_variable_that_is_not_utf8_stops_every_command_in_any_case_of_its_n
     assert!(database() != before);
 }
 
+#[test]
+#[cfg_attr(
+    not(target_os = "linux"),
+    ignore = "macOS makes no directory whose name is not UTF-8"
+)]
+fn a_hook_in_a_directory_that_is_not_utf8_registers_nothing() {
+    // read as text its name is that of a directory that has a project
+    let sandbox = Sandbox::new();
+    let services = bound(&sandbox, "other", &sandbox.dir.path().join("a\u{fffd}"));
+    let cwd = sandbox.dir.path().join(OsStr::from_bytes(b"a\xff"));
+    std::fs::create_dir(&cwd).unwrap();
+    for harness in ["claude-code", "codex"] {
+        let sent = |event: &str| {
+            let mut command = isolated_command(&sandbox, binary());
+            command
+                .current_dir(&cwd)
+                .args(["hook", event, "--harness", harness]);
+            let output = fed(command, PAYLOAD);
+            assert_eq!(
+                (output.status.code(), output.stderr.as_slice()),
+                (Some(0), &b""[..])
+            );
+            String::from_utf8(output.stdout).unwrap()
+        };
+        let said = sent("session-start");
+        assert!(
+            said.contains("project: unavailable") && !said.contains("other"),
+            "{said}"
+        );
+        assert_eq!(sent("user-prompt-submit"), "");
+    }
+    assert!(
+        services
+            .session
+            .list_sessions(None, "", None)
+            .unwrap()
+            .is_empty()
+    );
+}
+
 // No home cannot be made here: `home_dir` falls back to the password database when the
 // variable is unset or empty. `main.rs`'s unit test
 // `a_hook_is_silent_and_exits_0_on_every_failure_of_gather` covers it.

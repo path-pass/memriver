@@ -184,8 +184,9 @@ impl Place<'_> {
 
     /// The registration entry: `--project-dir` > Claude Code's `CLAUDE_PROJECT_DIR` when
     /// absolute > the payload's `cwd` > the process's. Only a session with no row uses
-    /// it. A relative one is read from the working directory.
-    fn entry_dir(&self, harness: Harness, payload: &Payload) -> String {
+    /// it. A relative one is read from the working directory. It stays a path: what is not
+    /// UTF-8 in it must not be read as another directory's name.
+    fn entry_dir(&self, harness: Harness, payload: &Payload) -> PathBuf {
         let claude = match harness {
             Harness::ClaudeCode => self
                 .env
@@ -194,13 +195,12 @@ impl Place<'_> {
                 .map(PathBuf::from),
             Harness::Codex => None,
         };
-        let entry = match (self.project_dir, claude, payload.text("cwd")) {
+        match (self.project_dir, claude, payload.text("cwd")) {
             (Some(dir), _, _) => self.cwd.join(dir),
             (None, Some(dir), _) => dir,
             (None, None, Some(dir)) => self.cwd.join(dir),
             (None, None, None) => self.cwd.to_path_buf(),
-        };
-        entry.to_string_lossy().into_owned()
+        }
     }
 }
 

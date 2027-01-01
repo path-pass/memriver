@@ -3,7 +3,9 @@
 
 mod common;
 
+use std::ffi::OsStr;
 use std::fs;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use memriver::cli::{Io, run};
@@ -662,6 +664,83 @@ fn entry_dir_precedence() {
     assert_eq!(
         project_of("claude-code", "option").as_deref(),
         Some("chosen")
+    );
+}
+
+#[test]
+fn a_working_directory_that_is_not_utf8_is_never_taken_for_another_one() {
+    // read as text its name is that of a directory that exists and has a project
+    let hooks = hooks();
+    let other = hooks.dir("a\u{fffd}");
+    hooks.bind("other", &other);
+    let cwd = hooks.tmp.join(OsStr::from_bytes(b"a\xff"));
+    // macOS makes no such directory: there it is one that is not there
+    #[cfg(target_os = "linux")]
+    fs::create_dir(&cwd).unwrap();
+    let header = match cfg!(target_os = "linux") {
+        true => STORE_UNREADABLE_HEADER,
+        false => {
+            "project: unavailable — this directory could not be matched to one project \
+             (working directory could not be resolved); ask the user to run memriver project explain"
+        }
+    };
+    let send = |event: &str, harness: &str, payload: Value, extra: &[&str], env: &Env| {
+        let text = with_id(payload).to_string();
+        hooks.raw_from(event, harness, text.as_bytes(), extra, env, &cwd)
+    };
+    for harness in HARNESSES {
+        // registered at once, pending, and pending by its first prompt
+        for source in ["startup", "resume"] {
+            let payload = json!({"source": source});
+            let done = send("session-start", harness, payload, &[], &hooks.env);
+            assert_eq!(line_after_begin(&context(&done)), header, "{harness}");
+        }
+        let payload = json!({"prompt": "hi"});
+        let done = send("user-prompt-submit", harness, payload, &[], &hooks.env);
+        assert_eq!(done, silent(), "{harness}");
+    }
+    assert!(hooks.rows("sessions").is_empty());
+
+    // a directory given another way does not need the working one
+    let demo = hooks.dir("demo");
+    let id = hooks.bind("demo", &demo);
+    let at = demo.to_str().unwrap();
+    let mut claude = hooks.env.clone();
+    claude.insert("CLAUDE_PROJECT_DIR".to_string(), at.to_string());
+    for (session, extra, env, cwd) in [
+        ("option", &["--project-dir", at][..], &hooks.env, None),
+        ("variable", &[], &claude, None),
+        ("payload", &[], &hooks.env, Some(at)),
+    ] {
+        let mut payload = json!({"session_id": session, "source": "startup"});
+        if let Some(cwd) = cwd {
+            payload["cwd"] = json!(cwd);
+        }
+        let done = send("session-start", "claude-code", payload, extra, env);
+        let header = context(&done);
+        assert!(
+            header.contains(&format!("project: demo [{id}]")),
+            "{session}"
+        );
+    }
+    // and a session that has its row goes on from anywhere
+    let known = json!({"session_id": "payload", "source": "resume", "prompt": "hi"});
+    let done = send(
+        "session-start",
+        "claude-code",
+        known.clone(),
+        &[],
+        &hooks.env,
+    );
+    assert!(context(&done).contains(&format!("project: demo [{id}]")));
+    let done = send("user-prompt-submit", "claude-code", known, &[], &hooks.env);
+    assert_eq!(done, silent());
+    assert_eq!(
+        hooks
+            .session_of("claude-code", "payload")
+            .unwrap()
+            .prompt_count,
+        1
     );
 }
 

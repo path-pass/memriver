@@ -40,7 +40,7 @@ pub(super) fn user_prompt_submit(harness: Harness, payload: &str, place: &Place)
         let observed = services.session.observe_prompt(
             &key,
             prompt,
-            &place.entry_dir(harness, &payload),
+            place.entry_dir(harness, &payload),
             payload.text("transcript_path"),
             payload.text("cwd"),
         )?;

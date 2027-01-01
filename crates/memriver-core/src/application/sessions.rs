@@ -168,7 +168,7 @@ impl SessionService {
         &self,
         key: &SessionKey,
         source: &str,
-        entry_dir: &str,
+        entry_dir: impl AsRef<Path>,
         transcript_path: Option<&str>,
         current_dir: Option<&str>,
     ) -> Result<StartOutcome, CoreError> {
@@ -182,7 +182,7 @@ impl SessionService {
                 return self.continue_session(key, stored, source, transcript_path, current_dir);
             }
             let fresh = FRESH_SOURCES.contains(&source);
-            let seed = match self.new_session(key, entry_dir, transcript_path, fresh)? {
+            let seed = match self.new_session(key, entry_dir.as_ref(), transcript_path, fresh)? {
                 Ok(seed) => seed,
                 Err(context) => return answer(context, None),
             };
@@ -256,7 +256,7 @@ impl SessionService {
         &self,
         key: &SessionKey,
         prompt: Option<&Value>,
-        entry_dir: &str,
+        entry_dir: impl AsRef<Path>,
         transcript_path: Option<&str>,
         current_dir: Option<&str>,
     ) -> Result<PromptOutcome, CoreError> {
@@ -275,7 +275,7 @@ impl SessionService {
         let observed = || -> Result<PromptOutcome, CoreError> {
             let store = &self.session_store;
             let (seed, plan) = match store.get(key)? {
-                None => match self.new_session(key, entry_dir, transcript_path, false)? {
+                None => match self.new_session(key, entry_dir.as_ref(), transcript_path, false)? {
                     Ok(seed) => (seed, None),
                     Err(context) => return answer(context, false, None),
                 },
@@ -446,7 +446,7 @@ impl SessionService {
         {
             // outside any transaction: git may run here; a degraded answer is final
             // (fail closed), never a reason to try the next directory
-            let entry = match self.resolve_entry(key, directory)? {
+            let entry = match self.resolve_entry(key, Path::new(directory))? {
                 Ok(entry) => entry,
                 Err(context) => return Ok(context),
             };
@@ -694,7 +694,7 @@ impl SessionService {
             (Some(stored), Some(current)) if transcript_moved(stored, current) => current,
             _ => return Ok(None),
         };
-        let (entry, degraded) = match self.resolve_entry(key, current_dir)? {
+        let (entry, degraded) = match self.resolve_entry(key, Path::new(current_dir))? {
             Ok(entry) => (entry, false),
             // moved to "no project" where /cd went: never left on the old one
             Err(_) => (
@@ -719,7 +719,7 @@ impl SessionService {
     fn new_session(
         &self,
         key: &SessionKey,
-        entry_dir: &str,
+        entry_dir: &Path,
         transcript_path: Option<&str>,
         fresh: bool,
     ) -> Result<Result<Session, ProjectContext>, CoreError> {
@@ -768,7 +768,7 @@ impl SessionService {
     fn resolve_entry(
         &self,
         key: &SessionKey,
-        entry_dir: &str,
+        entry_dir: &Path,
     ) -> Result<Result<Entry, ProjectContext>, CoreError> {
         let degraded = |diagnostic: &str| -> Result<Result<Entry, ProjectContext>, CoreError> {
             Ok(Err(degraded_context(
@@ -780,7 +780,7 @@ impl SessionService {
         };
         // only the canonical spelling is registered and walked: an alias (a symlink)
         // belongs where it points, never where it is written
-        let Some(entry) = canonical(Path::new(entry_dir)) else {
+        let Some(entry) = canonical(entry_dir) else {
             return degraded(UNRESOLVABLE_START);
         };
         // git is asked once, for the place and the branch together
