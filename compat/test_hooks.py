@@ -210,6 +210,20 @@ def test_a_lone_surrogate_where_both_read_it_alike(case: Case) -> None:
     case.assert_same_store()
 
 
+def test_of_a_path_given_twice_the_last_one_counts(case: Case) -> None:
+    """A lone surrogate in the first of two `cwd` or `transcript_path` members is gone
+    once the second is read, also when that one is no string: the session is registered."""
+    proj = case.work / "proj"
+    for harness in ("claude-code", "codex"):
+        for name in ("cwd", "transcript_path"):
+            for n, last in enumerate(("null", "{}", '"."')):
+                payload = (f'{{"session_id": "{name}-{n}", "source": "startup", '
+                           f'"{name}": "\\ud83d", "{name}": {last}}}')
+                py, _ = hook(case, SESSION_START, harness, payload, proj)
+                assert "project: demo proj [" in additional_context(py), (harness, payload)
+    case.assert_same_store()
+
+
 def test_prompts_moves_stops_and_ends(case: Case) -> None:
     proj, repo, other = case.work / "proj", case.work / "repo", case.work / "other"
 

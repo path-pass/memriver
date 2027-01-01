@@ -141,12 +141,12 @@ fn mend(text: &str) -> (String, HashSet<String>) {
             if expect_name {
                 name = serde_json::from_str::<String>(raw).ok();
                 expect_name = false;
-            } else if let Some(member) = &name {
                 // of a member named twice, the last counts, as in both parsers
-                match held {
-                    true => mended.insert(member.clone()),
-                    false => mended.remove(member),
-                };
+                if let Some(member) = &name {
+                    mended.remove(member);
+                }
+            } else if let Some(member) = name.as_ref().filter(|_| held) {
+                mended.insert(member.clone());
             }
         }
     }
@@ -236,6 +236,13 @@ mod tests {
         );
         let payload = Payload::parse(r#"{"prompt": "ok", "prompt": "\ud83d"}"#).unwrap();
         assert!(payload.mended("prompt"));
+        // whatever the last one is, a string or not
+        for last in ["null", "7", "{}", r#"{"cwd": "\ud83d"}"#, r#"["\ud83d"]"#] {
+            let text = format!(r#"{{"cwd": "\ud83d", "cwd": {last}, "prompt": "\ud83d"}}"#);
+            let payload = Payload::parse(&text).unwrap();
+            assert!(!payload.mended("cwd"), "{last}");
+            assert!(payload.mended("prompt"), "{last}");
+        }
     }
 
     #[test]
