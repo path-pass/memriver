@@ -1,14 +1,15 @@
 //! How calls are let in, in one process: over a pair of channels, which rmcp takes as a
 //! transport, with the real tools over a real store.
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use memriver_core::content_policy::{ContentClassifier, Verdict};
 use rmcp::ServiceExt;
+use rmcp::model::{GetExtensions, JsonRpcMessage};
 use rmcp::service::{RxJsonRpcMessage, TxJsonRpcMessage};
 use tokio::time::timeout;
 
@@ -63,6 +64,7 @@ fn bodies_stored(store: &Store) -> Vec<String> {
 struct Client {
     say: UnboundedSender<RxJsonRpcMessage<RoleServer>>,
     hear: UnboundedReceiver<TxJsonRpcMessage<RoleServer>>,
+    last_read: Weak<Value>,
 }
 
 impl Client {
@@ -72,7 +74,12 @@ impl Client {
             let service = server.serve((answer, heard)).await.unwrap();
             service.waiting().await.unwrap()
         });
-        let mut client = Client { say, hear };
+        let last_read = Weak::new();
+        let mut client = Client {
+            say,
+            hear,
+            last_read,
+        };
         client.say(
             json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {
             "protocolVersion": "2025-11-25", "capabilities": {},
@@ -83,9 +90,15 @@ impl Client {
         client
     }
 
-    /// Only puts the message into the channel: the server runs at the next await.
+    /// Only puts the message into the channel, with what was read, as the transport does:
+    /// the server runs at the next await.
     fn say(&mut self, message: Value) {
-        let message = serde_json::from_value(message).unwrap();
+        let read = Arc::new(message.clone());
+        self.last_read = Arc::downgrade(&read);
+        let mut message: RxJsonRpcMessage<RoleServer> = serde_json::from_value(message).unwrap();
+        if let JsonRpcMessage::Request(request) = &mut message {
+            request.request.extensions_mut().insert(AsRead(read));
+        }
         self.say.unbounded_send(message).unwrap();
     }
 
@@ -171,6 +184,40 @@ async fn a_queued_call_cancelled_before_a_permit_is_free_never_runs() {
     timeout(DEADLINE, running.wait()).await.unwrap();
     assert_eq!(gate.began(), ["live"]);
     assert_eq!(bodies_stored(&store), ["live"]);
+}
+
+#[tokio::test]
+async fn a_call_whose_request_was_not_handed_on_is_refused() {
+    let (store, gate) = (store(), Gate::default());
+    let mut client = Client::start(server(&store, &gate)).await;
+    let arguments = json!({"content": "no", "type": "project"});
+    let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "memory_write", "arguments": arguments}});
+    let message = serde_json::from_value(call).unwrap();
+    client.say.unbounded_send(message).unwrap();
+    assert_eq!(
+        client.hear().await["error"],
+        json!({"code": -32603, "message": "the request is lost"})
+    );
+    client.write(2, "yes");
+    assert_eq!(client.hear().await["result"]["isError"], false);
+    assert_eq!(bodies_stored(&store), ["yes"]);
+}
+
+#[tokio::test]
+async fn a_call_that_waits_does_not_hold_its_request_as_it_was_read() {
+    let (store, gate) = (store(), Gate::default());
+    let server = server(&store, &gate);
+    let held = server.bodies.clone().acquire_many_owned(40).await.unwrap();
+    let mut client = Client::start(server).await;
+    client.write(1, "waits");
+    let read = client.last_read.clone();
+    assert!(read.upgrade().is_some());
+    client.ping().await;
+    assert!(read.upgrade().is_none());
+    drop(held);
+    assert_eq!(client.hear().await["result"]["isError"], false);
+    assert_eq!(bodies_stored(&store), ["waits"]);
 }
 
 #[test]

@@ -1,7 +1,14 @@
-//! MCP over stdin and stdout: one message per line, of any length. It reads and
-//! writes lines. Two things go beyond that, because they must happen before rmcp sees
-//! the message: `arguments: null` counts as no arguments, and an unreadable line with
-//! an `id` is answered with error -32600. Nothing else belongs here.
+//! MCP over stdin and stdout: one message per line, of any length. It only reads and
+//! writes lines, with two exceptions, which must come before rmcp sees the message:
+//! - `arguments: null` counts as no arguments. rmcp refuses the request;
+//! - an unreadable line with an `id` is answered with error -32600. rmcp only drops it.
+//!
+//! A float is no `id`: such a line is dropped without an answer. rmcp takes `71.0` for 71
+//! before `server` sees the request, and the call that has this `id` loses its answer.
+//!
+//! A line is read once, into a value, and rmcp's message is made of that. The value goes
+//! along with a request, less the `arguments: null`: rmcp's types drop what they do not
+//! know, and nobody else has seen it. To judge it is for `server`, never for this file.
 //!
 //! It stands in for the transport of rmcp 3.17.1, which refuses `arguments: null`,
 //! leaves some requests without an answer (a line over 16 MiB with its `id` last, a
@@ -11,11 +18,13 @@
 //! over stdin and stdout and know nothing of what is in here.
 
 use std::io::{Result, Write};
+use std::sync::Arc;
 
-use rmcp::model::{CallToolRequest, ClientRequest, JsonRpcMessage, RequestId};
+use rmcp::model::{GetExtensions, JsonRpcMessage, RequestId};
 use rmcp::service::{RxJsonRpcMessage, TxJsonRpcMessage};
 use rmcp::transport::Transport;
 use rmcp::{ErrorData, RoleServer};
+use serde::Deserialize;
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, BufReader, Stdin};
 use tokio::task::JoinHandle;
@@ -90,15 +99,14 @@ impl Transport<RoleServer> for Stdio {
             if read.is_err() || line.is_empty() {
                 return None;
             }
-            match serde_json::from_slice(&line) {
+            match message(line) {
                 Ok(_) if self.lost.is_cancelled() => return None,
-                Ok(message) => return Some(without_null_arguments(message)),
-                Err(_) => {
-                    if let Ok(Head { id: Some(id) }) = serde_json::from_slice(&line) {
-                        let error = ErrorData::invalid_request("invalid request", None);
-                        self.answer = Some(self.write(JsonRpcMessage::error(error, Some(id))));
-                    }
+                Ok(message) => return Some(message),
+                Err(Some(id)) => {
+                    let error = ErrorData::invalid_request("invalid request", None);
+                    self.answer = Some(self.write(JsonRpcMessage::error(error, Some(id))));
                 }
+                Err(None) => {}
             }
         }
     }
@@ -108,29 +116,42 @@ impl Transport<RoleServer> for Stdio {
     }
 }
 
-/// What is read of a line that is no message: its other fields are only skipped, so
-/// neither their depth nor the size of a number matters.
-#[derive(serde::Deserialize)]
-struct Head {
-    id: Option<RequestId>,
-}
+/// A request as it was read, among the extensions of its message.
+#[derive(Clone)]
+pub struct AsRead(pub Arc<Value>);
 
-/// A call with `arguments: null` is one without arguments. rmcp would refuse it.
-fn without_null_arguments(
-    mut message: RxJsonRpcMessage<RoleServer>,
-) -> RxJsonRpcMessage<RoleServer> {
-    if let JsonRpcMessage::Request(request) = &mut message
-        && let ClientRequest::CustomRequest(custom) = &mut request.request
-        && custom.method == "tools/call"
-        && let Some(Value::Object(params)) = &mut custom.params
+/// rmcp's message made of a line, or else the `id` to answer, if there is one.
+fn message(line: Vec<u8>) -> std::result::Result<RxJsonRpcMessage<RoleServer>, Option<RequestId>> {
+    let Ok(mut read) = serde_json::from_slice::<Value>(&line) else {
+        let head = serde_json::from_slice::<Head>(&line).ok();
+        return Err(head.and_then(|head| to_answer(&head.id)));
+    };
+    drop(line);
+    if read["id"].is_f64() {
+        return Err(None);
+    }
+    if read["method"] == "tools/call"
+        && let Some(Value::Object(params)) = read.get_mut("params")
         && params.get("arguments") == Some(&Value::Null)
     {
         params.shift_remove("arguments");
-        if let Ok(Some(params)) = custom.params_as() {
-            let mut call = CallToolRequest::new(params);
-            call.extensions = std::mem::take(&mut custom.extensions);
-            request.request = ClientRequest::CallToolRequest(call);
-        }
     }
-    message
+    let mut message =
+        RxJsonRpcMessage::<RoleServer>::deserialize(&read).map_err(|_| to_answer(&read["id"]))?;
+    if let JsonRpcMessage::Request(request) = &mut message {
+        let extensions = request.request.extensions_mut();
+        extensions.insert(AsRead(Arc::new(read)));
+    }
+    Ok(message)
+}
+
+fn to_answer(id: &Value) -> Option<RequestId> {
+    (!id.is_f64()).then(|| RequestId::deserialize(id).ok())?
+}
+
+/// What is read of a line that is no JSON for serde_json: its other fields are only
+/// skipped, so neither their depth nor the size of a number matters.
+#[derive(Deserialize)]
+struct Head {
+    id: Value,
 }

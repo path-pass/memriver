@@ -414,6 +414,21 @@ fn bad_arguments_leave_stderr_empty() {
             server.refused("MARKER", json!({"x": "MARKER"})),
             "Unknown tool: 'MARKER'"
         );
+        // refused for what stands around the arguments
+        for (name, value) in [
+            ("task", json!({"MARKER": "MARKER"})),
+            ("task", json!("MARKER")),
+            ("_meta", json!({"progressToken": ["MARKER"]})),
+        ] {
+            let mut params = json!({"name": "memory_index", "arguments": {"x": "MARKER"}});
+            params[name] = value;
+            let answer = server.ask(request(1, "tools/call", params));
+            assert_eq!(
+                answer["error"],
+                json!({"code": -32602, "message": "Invalid request parameters", "data": ""})
+            );
+        }
+        server.say("{\"jsonrpc\":\"2.0\",\"id\":1.0,\"method\":\"no/MARKER\"}\n");
         // refused before a tool is asked
         for arguments in ["\"MARKER\"", "[\"MARKER\"]"] {
             let answer = server.ask(call(&json!(1), "memory_index", arguments));

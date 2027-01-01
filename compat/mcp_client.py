@@ -28,7 +28,7 @@ class Client:
                  args: tuple[str, ...] = (), extra_env: dict[str, str] | None = None) -> None:
         self.side, self._id = side, 0
         registration = ["--harness", harness] if harness else []
-        self._log = side.case.work.parent / "serve.stderr"
+        self._log = side.root.with_name(f"{side.root.name}.stderr")
         with self._log.open("ab") as stderr:
             self.process = start(
                 side.impl, ["serve", *registration, *args], home=side.case.home, root=side.root,
@@ -46,8 +46,12 @@ class Client:
     def hear(self) -> dict:
         """The next message. Anything else on stdout is a failure, and so is the end."""
         line = self.process.stdout.readline()
-        assert line, f"the server ended; its stderr: {self._log.read_text(errors='replace')[-2000:]}"
+        assert line, f"the server ended; its stderr: {self.stderr()[-2000:]}"
         return json.loads(line)
+
+    def stderr(self) -> bytes:
+        """What every server of this side has said there so far."""
+        return self._log.read_bytes()
 
     def answer_to(self, ident: int) -> dict:
         while (message := self.hear()).get("id") != ident:

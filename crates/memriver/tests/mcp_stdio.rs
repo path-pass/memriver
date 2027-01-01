@@ -274,6 +274,175 @@ fn every_kind_of_raw_line_has_its_answer_and_the_next_ping_too() {
     server.finish_quietly();
 }
 
+/// What stands around the arguments, and the SDK's types drop or take for something else.
+/// Judged by the stored rows, and by the answer: the refusal is Python's, word for word.
+#[test]
+fn a_call_with_a_task_or_no_real_progress_token_is_not_carried_out() {
+    let refused = [
+        r#","task":{}"#,
+        r#","task":{"ttl":2000}"#,
+        r#","task":{"ttl":1}"#,
+        r#","task":{"ttl":1.0}"#,
+        r#","task":{"ttl":-0}"#,
+        r#","task":{"ttl":-0.0}"#,
+        r#","task":{"ttl":"x"}"#,
+        r#","task":true"#,
+        r#","task":false"#,
+        r#","task":0"#,
+        r#","task":5"#,
+        r#","task":"""#,
+        r#","task":[]"#,
+        r#","t\u0061sk":{}"#,
+        r#","task":null,"task":{}"#,
+        r#","task":null,"t\u0061sk":{}"#,
+        r#","task":{},"_meta":{"progressToken":[]}"#,
+        r#"},"params":{%GOOD%,"task":{}"#,
+        r#","_meta":{"progressToken":[]}"#,
+        r#","_meta":{"progressToken":{}}"#,
+        r#","_meta":{"progressToken":1.5}"#,
+        r#","_meta":{"progressToken":0.9999999999999999}"#,
+        r#","_meta":{"progressToken":1.0}"#,
+        r#","_meta":{"progressToken":1e19}"#,
+        r#","_meta":{"progressToken":18446744073709551616}"#,
+        r#","_meta":{"progressToken":-9223372036854775808.0}"#,
+        r#","_meta":{"progress\u0054oken":[]}"#,
+        r#","_meta":{"progressToken":1,"progressToken":[]}"#,
+        r#","_meta":{},"_meta":{"progressToken":[]}"#,
+    ];
+    let taken = [
+        "",
+        r#","task":null"#,
+        r#","tasks":{}"#,
+        r#","task":{},"task":null"#,
+        r#","task":{}},"params":{%GOOD%"#,
+        r#","_meta":{"progressToken":null}"#,
+        r#","_meta":{"progressToken":"t"}"#,
+        r#","_meta":{"progressToken":true}"#,
+        r#","_meta":{"progressToken":-7}"#,
+        r#","_meta":{"progressToken":18446744073709551615}"#,
+        r#","_meta":{"progressToken":-9223372036854775808}"#,
+        r#","_meta":{"progressToken":[],"progressToken":1}"#,
+        r#","_meta":{"progressToken":[]},"_meta":{}"#,
+    ];
+    let refusal = json!({"jsonrpc": "2.0", "id": 1,
+        "error": {"code": -32602, "message": "Invalid request parameters", "data": ""}});
+    let world = world();
+    let mut server = world.serve();
+    let rows = refused.iter().map(|row| (row, false));
+    for (beside, carried_out) in rows.chain(taken.iter().map(|row| (row, true))) {
+        let mut kept = |body: &str| {
+            let some = json!({"content": body, "type": "project"});
+            server.answer("memory_write", some)["id"].clone()
+        };
+        let (updated, deleted) = (kept("updated"), kept("deleted"));
+        for (tool, arguments) in [
+            (
+                "memory_write",
+                json!({"content": "written", "type": "project"}),
+            ),
+            (
+                "memory_update",
+                json!({"memory_id": updated, "expected_version": 1, "content": "new"}),
+            ),
+            (
+                "memory_delete",
+                json!({"memory_id": deleted, "expected_version": 1}),
+            ),
+        ] {
+            let good = format!(r#""name":"{tool}","arguments":{arguments}"#);
+            let params = format!("{{%GOOD%{beside}}}").replace("%GOOD%", &good);
+            let answer = server.ask(format!(
+                "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{params}}}\n"
+            ));
+            match carried_out {
+                true => assert_eq!(answer["result"]["isError"], false, "{beside}: {answer}"),
+                false => assert_eq!(answer, refusal, "{beside}"),
+            }
+            server.ping(tool);
+        }
+        let sql = world.sql();
+        let found: (i64, i64, i64) = sql
+            .query_row(
+                "SELECT (SELECT count(*) FROM memories WHERE body = 'written'),
+                    (SELECT version FROM memories WHERE id = ?1),
+                    (SELECT version FROM memories WHERE id = ?2)",
+                [&updated, &deleted].map(|id| id.as_str().unwrap()),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        let wanted = if carried_out { (1, 2, 2) } else { (0, 1, 1) };
+        assert_eq!(found, wanted, "{beside}");
+        sql.execute("DELETE FROM memories WHERE body = 'written'", [])
+            .unwrap();
+    }
+    server.finish_quietly();
+}
+
+#[test]
+fn a_float_is_no_id_and_gets_no_answer() {
+    let world = world();
+    let mut server = world.serve();
+    for id in [
+        "1.5",
+        "71.0",
+        "7e1",
+        "9007199254740992.0",
+        "1e-999",
+        "-0",
+        "-0.0",
+    ] {
+        for line in [
+            write(71, "no").replace("\"id\":71", &format!("\"id\":{id}")),
+            ping(&json!(71)).replace("71", id),
+            // no message; then not even JSON for the parser, and the `id` is looked for alone
+            format!("{{\"id\":{id}}}\n"),
+            format!("{{\"id\":{id},\"x\":1e400}}\n"),
+        ] {
+            assert!(line.contains(id), "{line}");
+            server.say(line);
+            server.ping(id);
+        }
+    }
+    server.finish_quietly();
+    assert_eq!(world.bodies(), [""; 0]);
+}
+
+#[test]
+fn a_float_beside_the_same_whole_number_takes_no_answer_away() {
+    let world = world();
+    let mut server = world.serve();
+    let store = world.held();
+    server.say(write(71, "slow"));
+    for id in ["71.0", "71.000000000000001"] {
+        server.say(write(71, "no").replace("\"id\":71", &format!("\"id\":{id}")));
+    }
+    server.ping("all are read");
+    drop(store);
+    let answer = server.hear();
+    assert_eq!(
+        (&answer["id"], &answer["result"]["isError"]),
+        (&json!(71), &json!(false))
+    );
+    server.finish_quietly();
+    assert_eq!(world.bodies(), ["slow"]);
+}
+
+/// The protocol forbids it. As in Python both are carried out; the SDK sends one answer.
+#[test]
+fn two_calls_with_the_same_id_are_both_carried_out() {
+    let world = world();
+    let mut server = world.serve();
+    let store = world.held();
+    server.say(write(1, "one"));
+    server.say(write(1, "two"));
+    server.ping("both have begun");
+    drop(store);
+    let (lines, code, stderr) = server.finish();
+    assert_eq!((code, stderr.as_str()), (0, ""));
+    assert!(lines.iter().all(|line| line["id"] == 1), "{lines:?}");
+    assert_eq!(world.bodies(), ["one", "two"]);
+}
+
 #[test]
 fn a_last_line_without_a_line_break_is_carried_out_and_answered() {
     let world = world();

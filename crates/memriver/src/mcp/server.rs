@@ -14,6 +14,7 @@ use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
+use super::stdio::AsRead;
 use super::tools::{ServerState, TOOLS_JSON, ToolReply, call};
 use crate::protocol_text::{INSTRUCTIONS, SESSION_INSTRUCTIONS};
 use crate::settings::TOOLS_AT_ONCE;
@@ -62,6 +63,19 @@ fn result(reply: ToolReply) -> CallToolResult {
     done
 }
 
+/// Whether a call may begin, by what stands around its arguments. rmcp's types drop `task`
+/// and take a `progressToken` of a wrong type for none, and the call would be carried out.
+/// What else of this kind turns up belongs here, not into `stdio`.
+fn may_begin(read: &Value) -> bool {
+    let params = &read["params"];
+    let token = match &params["_meta"]["progressToken"] {
+        Value::Null | Value::Bool(_) | Value::String(_) => true,
+        Value::Number(number) => number.is_i64() || number.is_u64(),
+        Value::Array(_) | Value::Object(_) => false,
+    };
+    token && params["task"].is_null()
+}
+
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         let instructions = match self.state.names_sessions() {
@@ -84,8 +98,17 @@ impl ServerHandler for Server {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        context: RequestContext<RoleServer>,
+        mut context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
+        // Taken out and dropped here: a call that waits holds its arguments once.
+        let Some(AsRead(read)) = context.extensions.remove() else {
+            return Err(ErrorData::internal_error("the request is lost", None));
+        };
+        if !may_begin(&read) {
+            let message = "Invalid request parameters"; // Python's words
+            return Err(ErrorData::invalid_params(message, Some(json!(""))));
+        }
+        drop(read);
         // The order counts: a place that is free does not let in a call that is cancelled,
         // or one whose answer nobody can read. rmcp sends neither of the two errors.
         let permit = tokio::select! {
