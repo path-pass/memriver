@@ -210,6 +210,60 @@ fn what_each_spelling_without_initialize_gets() {
     }
 }
 
+/// memriver has no resources and no prompts and says so in its capabilities; a client may
+/// ask for the lists all the same, and Codex does, without `initialize`.
+#[test]
+fn a_list_of_what_there_is_none_of_is_empty() {
+    let world = world();
+    for (method, member) in [
+        ("resources/list", "resources"),
+        ("resources/templates/list", "resourceTemplates"),
+        ("prompts/list", "prompts"),
+    ] {
+        let mut server = world.serve();
+        for params in [json!({}), json!({"cursor": null}), json!({"cursor": "x"})] {
+            let answer = server.ask(request(1, method, params));
+            assert_eq!(answer["result"], json!({member: []}), "{method}: {answer}");
+        }
+        for (name, value) in [
+            ("cursor", json!(7)),
+            ("cursor", json!({})),
+            ("_meta", json!({"progressToken": 1.5})),
+            ("task", json!(7)),
+        ] {
+            let answer = server.ask(request(1, method, json!({name: value})));
+            assert_eq!(shape(&answer), "-32602", "{method} {name}: {answer}");
+        }
+        server.finish_quietly();
+
+        let mut server = fresh(&world);
+        let meta = json!({VERSION: "2026-07-28", CAPABILITIES: {"elicitation": {}}});
+        let answer = server.ask(request(1, method, json!({"_meta": meta})));
+        let listed = json!({
+            "resultType": "complete", "ttlMs": 0, "cacheScope": "private", member: []
+        });
+        assert_eq!(answer["result"], listed, "{method}: {answer}");
+        server.finish_quietly();
+    }
+}
+
+#[test]
+fn what_memriver_does_not_have_is_no_method() {
+    let world = world();
+    let mut server = world.serve();
+    for (method, params) in [
+        ("prompts/get", json!({"name": "x"})),
+        ("resources/read", json!({"uri": "x://x"})),
+        ("resources/subscribe", json!({"uri": "x://x"})),
+        ("logging/setLevel", json!({"level": "info"})),
+        ("no/such", json!({})),
+    ] {
+        let answer = server.ask(request(1, method, params));
+        assert_eq!(shape(&answer), "-32601", "{method}: {answer}");
+    }
+    server.finish_quietly();
+}
+
 #[test]
 fn a_2026_07_28_result_carries_result_type_and_an_older_one_does_not() {
     let world = world();

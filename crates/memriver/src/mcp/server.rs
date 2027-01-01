@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+    ListPromptsResult, ListResourceTemplatesResult, ListResourcesResult, ListToolsResult,
+    PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -64,7 +65,7 @@ fn result(reply: ToolReply) -> CallToolResult {
     done
 }
 
-/// Whether a call may begin, by what stands around its arguments. rmcp's types drop `task`
+/// Whether a request may begin, by what stands around its arguments. rmcp's types drop `task`
 /// and take a `progressToken` of a wrong type for none, and the call would be carried out.
 /// What else of this kind turns up belongs here, not into `stdio`.
 fn may_begin(read: &Value) -> bool {
@@ -75,6 +76,26 @@ fn may_begin(read: &Value) -> bool {
         Value::Array(_) | Value::Object(_) => false,
     };
     token && params["task"].is_null()
+}
+
+/// In the words of Python's libraries.
+fn refused() -> ErrorData {
+    ErrorData::invalid_params("Invalid request parameters", Some(json!("")))
+}
+
+/// The empty list of what memriver has none of and does not advertise. A client may ask
+/// all the same: Codex does. What Python refuses is refused, and rmcp drops a `cursor`
+/// that is no text.
+fn none_of<T: Default>(context: &RequestContext<RoleServer>) -> Result<T, ErrorData> {
+    match context.extensions.get() {
+        Some(AsRead(read))
+            if may_begin(read)
+                && matches!(read["params"]["cursor"], Value::Null | Value::String(_)) =>
+        {
+            Ok(T::default())
+        }
+        _ => Err(refused()),
+    }
 }
 
 impl ServerHandler for Server {
@@ -96,6 +117,30 @@ impl ServerHandler for Server {
         Ok(ListToolsResult::with_all_items(self.tools.clone()))
     }
 
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, ErrorData> {
+        none_of(&context)
+    }
+
+    async fn list_resource_templates(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ListResourceTemplatesResult, ErrorData> {
+        none_of(&context)
+    }
+
+    async fn list_prompts(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ListPromptsResult, ErrorData> {
+        none_of(&context)
+    }
+
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
@@ -106,8 +151,7 @@ impl ServerHandler for Server {
             return Err(ErrorData::internal_error("the request is lost", None));
         };
         if !may_begin(&read) {
-            let message = "Invalid request parameters"; // Python's words
-            return Err(ErrorData::invalid_params(message, Some(json!(""))));
+            return Err(refused());
         }
         drop(read);
         // The order counts: a place that is free does not let in a call that is cancelled,
