@@ -5,13 +5,14 @@ use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
 
 use memriver::cli::{Io, run};
-use memriver_core::settings::Env;
+use memriver_core::settings::{ENV_PREFIX, Env};
 
 type Gathered = (Vec<String>, Env, PathBuf, PathBuf);
 
 /// What `run` needs from the process, or the one line to print before exiting with 2.
-/// Nothing memriver would act on is dropped: an argument or a `MEMRIVER_` variable that
-/// is not UTF-8 is an error, never a shorter command line or a default store.
+/// Nothing memriver would act on is dropped: an argument or a `MEMRIVER_` variable (its
+/// name in any case, as the settings take it) that is not UTF-8 is an error, never a
+/// shorter command line or a default store.
 fn gather(
     args: impl Iterator<Item = OsString>,
     vars: impl Iterator<Item = (OsString, OsString)>,
@@ -33,7 +34,7 @@ fn gather(
         };
         match value.into_string() {
             Ok(value) => drop(env.insert(name, value)),
-            Err(_) if name.starts_with("MEMRIVER_") => {
+            Err(_) if name.to_lowercase().starts_with(&ENV_PREFIX.to_lowercase()) => {
                 // the name is the caller's text: escaped, so the message stays one line
                 return Err(format!(
                     "environment variable {} is not valid UTF-8",

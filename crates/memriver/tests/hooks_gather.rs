@@ -8,9 +8,13 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use memriver_core::repository::directories::DATABASE_FILENAME;
+use memriver_core::settings::Settings;
+use memriver_core::{Services, build_services};
 use memriver_test_support::{Sandbox, isolated_command};
 
-const PAYLOAD: &[u8] = br#"{"session_id": "s", "source": "startup", "stop_hook_active": false}"#;
+/// What every event reads, for the session `s`.
+const PAYLOAD: &[u8] = br#"{"session_id": "s", "source": "startup", "prompt": "hi", "stop_hook_active": false, "tool_use_id": "toolu_1"}"#;
 
 fn binary() -> &'static Path {
     Path::new(env!("CARGO_BIN_EXE_memriver"))
@@ -82,6 +86,84 @@ fn a_hook_with_a_memriver_variable_that_is_not_utf8_is_silent() {
             .args(["hook", event, "--harness", "codex"]);
         assert_silent(&fed(command, PAYLOAD), &sandbox);
     }
+}
+
+/// A store in the sandbox with the project `name` bound at `directory`, which is made.
+fn bound(sandbox: &Sandbox, name: &str, directory: &Path) -> Services {
+    std::fs::create_dir(directory).unwrap();
+    let settings = Settings::light(sandbox.root.clone());
+    let services = build_services(&settings, &sandbox.home, &sandbox.env(), None);
+    services.project.ensure_global().unwrap();
+    let plan = services.project.plan_root(directory, None).unwrap();
+    services.project.init_project(name, &plan).unwrap();
+    services
+}
+
+#[test]
+fn a_memriver_variable_that_is_not_utf8_stops_every_command_in_any_case_of_its_name() {
+    // the settings take a variable's name in any case, so its value counts in any case
+    let sandbox = Sandbox::new();
+    let work = sandbox.dir.path().join("work");
+    let services = bound(&sandbox, "demo", &work);
+    let hook = |event: &str| {
+        let mut command = isolated_command(&sandbox, binary());
+        command
+            .current_dir(&work)
+            .args(["hook", event, "--harness", "claude-code"]);
+        command
+    };
+    // a session that is due: every event has something to write or to say
+    fed(hook("session-start"), PAYLOAD);
+    for _ in 0..5 {
+        fed(hook("user-prompt-submit"), PAYLOAD);
+    }
+    let sessions = services.session.list_sessions(None, "", None).unwrap();
+    assert_eq!((sessions.len(), sessions[0].prompt_count), (1, 5));
+    let database = || std::fs::read(sandbox.root.join(DATABASE_FILENAME)).unwrap();
+    let before = database();
+    for name in [
+        "MEMRIVER_TAGS_MAX",
+        "memriver_tags_max",
+        "Memriver_TAGS_MAX",
+    ] {
+        for event in [
+            "session-start",
+            "user-prompt-submit",
+            "stop",
+            "session-end",
+            "pre-tool-use",
+        ] {
+            let mut command = hook(event);
+            command.env(name, OsStr::from_bytes(b"\xff"));
+            let output = fed(command, PAYLOAD);
+            assert_eq!(
+                (
+                    output.status.code(),
+                    String::from_utf8_lossy(&output.stdout).as_ref(),
+                    String::from_utf8_lossy(&output.stderr).as_ref()
+                ),
+                (Some(0), "", ""),
+                "{name} {event}"
+            );
+            assert!(database() == before, "{name} {event}");
+        }
+        let output = isolated_command(&sandbox, binary())
+            .env(name, OsStr::from_bytes(b"\xff"))
+            .arg("list")
+            .output()
+            .unwrap();
+        assert_eq!(
+            (output.status.code(), output.stdout.as_slice()),
+            (Some(2), &b""[..])
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr),
+            format!("memriver: environment variable {name} is not valid UTF-8\n")
+        );
+    }
+    // the same events without the variable do act
+    assert!(!fed(hook("stop"), PAYLOAD).stdout.is_empty());
+    assert!(database() != before);
 }
 
 // No home cannot be made here: `home_dir` falls back to the password database when the
