@@ -150,10 +150,8 @@ fn claude_key_from_call_record_then_env() {
 #[test]
 fn an_error_of_the_call_record_is_an_error_and_the_environment_is_not_asked() {
     let store = store();
-    store
-        .sql()
-        .execute_batch("PRAGMA user_version = 4")
-        .unwrap();
+    let sql = store.sql();
+    sql.pragma_update(None, "user_version", 4).unwrap();
     let mut env = store.env.clone();
     env.insert("CLAUDE_CODE_SESSION_ID".to_string(), "started".to_string());
     let meta = map(json!({"claudecode/toolUseId": "call-1"}));
@@ -499,10 +497,8 @@ fn a_whole_number_inside_64_bits_is_an_integer_however_it_is_written_and_every_o
 #[test]
 fn a_store_of_an_older_schema_refuses_every_tool_that_asks_it() {
     let store = store();
-    store
-        .sql()
-        .execute_batch("PRAGMA user_version = 4")
-        .unwrap();
+    let sql = store.sql();
+    sql.pragma_update(None, "user_version", 4).unwrap();
     for harness in [None, Some(AnyHarness::Codex)] {
         let state = store.state(harness);
         let meta = map(json!({"x-codex-turn-metadata": {"session_id": "s"}}));

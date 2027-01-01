@@ -452,13 +452,17 @@ fn no_line_is_read_before_our_own_answer_is_out() {
     assert_eq!(world.bodies(), ["slow"]);
 }
 
-/// 40 writes that wait for the store, and a 41st that waits for its turn.
-fn forty_one_writes(world: &World) -> (mcp_client::Server, rusqlite::Connection) {
+/// 40 writes that wait for the store, and `last`, which waits for its turn.
+fn forty_writes_and(
+    world: &World,
+    last: impl AsRef<[u8]>,
+) -> (mcp_client::Server, rusqlite::Connection) {
     let mut server = world.serve();
     let store = world.held();
-    for n in 1..=41 {
+    for n in 1..=40 {
         server.say(write(n, &format!("{n:02}")));
     }
+    server.say(last);
     server.ping("40 have begun");
     (server, store)
 }
@@ -470,7 +474,7 @@ fn numbered(last: i64) -> Vec<String> {
 #[test]
 fn a_waiting_call_is_not_carried_out_once_stdout_is_lost() {
     let world = world();
-    let (mut server, store) = forty_one_writes(&world);
+    let (mut server, store) = forty_writes_and(&world, write(41, "41"));
     server.lose_stdout();
     server.say(ping(&json!("nobody hears the answer")));
     thread::sleep(Duration::from_secs(1));
@@ -482,13 +486,19 @@ fn a_waiting_call_is_not_carried_out_once_stdout_is_lost() {
 #[test]
 fn a_waiting_call_is_carried_out_when_only_the_input_ends() {
     let world = world();
-    let (mut server, store) = forty_one_writes(&world);
+    // a call that needs no lock: it only has to begin within the 5 s the SDK waits, and is
+    // not in the way of the 40
+    let index = call(&json!(41), "memory_index", "{}");
+    let (mut server, store) = forty_writes_and(&world, index);
     server.close_input();
-    thread::sleep(Duration::from_secs(1));
+    thread::sleep(Duration::from_millis(300));
     drop(store);
     let (lines, code, stderr) = server.finish();
-    assert_eq!((code, stderr.as_str(), lines.len()), (0, "", 41));
-    assert_eq!(world.bodies(), numbered(41));
+    assert_eq!((code, stderr.as_str()), (0, ""));
+    let waited: Vec<_> = lines.iter().filter(|line| line["id"] == 41).collect();
+    assert_eq!(waited.len(), 1);
+    assert_eq!(waited[0]["result"]["isError"], false);
+    assert_eq!(world.bodies(), numbered(40));
 }
 
 #[test]
@@ -512,7 +522,7 @@ fn a_call_cancelled_before_it_begins_is_never_carried_out() {
 #[test]
 fn a_call_cancelled_while_it_waits_is_never_carried_out() {
     let world = world();
-    let (mut server, store) = forty_one_writes(&world);
+    let (mut server, store) = forty_writes_and(&world, write(41, "41"));
     server.say(cancel(41));
     server.ping("it is cancelled");
     drop(store);
