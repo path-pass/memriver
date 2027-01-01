@@ -26,6 +26,10 @@ use crate::settings::{DEFAULT_MAX_BODY_CHARS, INDEX_CUE_CHARS, POLICY_RULE_CACHE
 /// What `MemoryService::index` returns when nothing is visible -- the single source
 /// transports compare against.
 pub const EMPTY_INDEX: &str = "(no memories yet)";
+/// What stands before and after the count in the line for entries an index left out; a
+/// caller that cuts an index further continues that count.
+pub const OMITTED_PREFIX: &str = "\u{2026} (";
+pub const OMITTED_SUFFIX: &str = " more entries omitted; use memory_search)";
 /// The index of a tag no current global memory carries: a line, not an error.
 pub const NO_SUCH_TAG: &str = "(no such tag)";
 
@@ -703,7 +707,7 @@ impl MemoryService {
         lines.truncate(self.limits.index_budget_lines);
         if all > lines.len() {
             lines.push(format!(
-                "\u{2026} ({} more entries omitted; use memory_search)",
+                "{OMITTED_PREFIX}{}{OMITTED_SUFFIX}",
                 all - lines.len()
             ));
         }

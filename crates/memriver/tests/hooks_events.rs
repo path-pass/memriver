@@ -448,7 +448,12 @@ fn a_harness_cut_reaches_project_lines_never_global_ones() {
             .map(|n| Op::create(&project, "project", &"茶".repeat(60), &format!("p{n}")))
             .collect();
         services.memory.apply(&project_ops, "human", None).unwrap();
+        // core's line budget cuts it first: two of its 102 lines are left out
+        let opened = services.project.open_project_context(&demo).unwrap();
+        let index = services.memory.index(&opened, None).unwrap();
+        assert!(index.ends_with("\n\u{2026} (2 more entries omitted; use memory_search)"));
 
+        // and the harness's limit cuts the rest, with one count for both
         let text = context(&hooks.start(harness, json!({"cwd": demo})));
         let measured = match harness {
             "claude-code" => text.encode_utf16().count(),

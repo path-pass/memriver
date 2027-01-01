@@ -22,6 +22,9 @@ pub const JEV_BASE_URL: &str = "https://api.typesafe.ai"; // fixed: never read f
 pub const DEFAULT_JEV_MODEL: &str = "jev-latest";
 pub const DEFAULT_API_KEY_ENV: &str = "TYPESAFE_API_KEY"; // jev: the variable the key is read from
 
+// the hooks: what either harness forwards inline, in the unit it counts (`compose::measure`)
+pub const INLINE_LIMIT: usize = 10_000;
+
 // [classifier]; executor (and executor_path for claude/codex) has no default
 pub const CLASSIFIER_TABLE: &str = "classifier";
 pub const DEFAULT_HEADLESS_TIMEOUT_S: u64 = 60; // one claude/codex classification

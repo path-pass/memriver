@@ -7,20 +7,16 @@
 //! bytes, the form used here because a byte count adds up across lines and a rounded
 //! token count does not. Both are vendor limits, so no setting backs them.
 
+// core's own wording when its line budget drops entries, so that a cut here reads as one
+// continued count rather than a second notice
+use memriver_core::application::memory::{OMITTED_PREFIX, OMITTED_SUFFIX};
 use memriver_core::models::session::Harness;
 
 use crate::protocol_text::{
     COMPACT_PREFIX, COMPACT_RESCUE_SUFFIX, INDEX_BEGIN_DELIMITER, INDEX_END_DELIMITER,
     SESSION_START_PREFIX,
 };
-
-/// What either harness forwards inline, in the unit `measure` counts for it.
-pub const INLINE_LIMIT: usize = 10_000;
-
-// core's own wording when its line budget drops entries, reused so a cut here reads as
-// one continued count rather than a second notice
-const OMITTED_PREFIX: &str = "\u{2026} (";
-const OMITTED_SUFFIX: &str = " more entries omitted; use memory_search)";
+pub use crate::settings::INLINE_LIMIT;
 
 /// The size of `text` as `harness` counts it: UTF-16 code units for Claude Code
 /// (JavaScript's `string.length`), UTF-8 bytes for Codex.
