@@ -3,6 +3,11 @@
 `Client` speaks to one process. `Servers` runs the same registration on both sides of a
 `Case`, asks both the same and compares the answers. Nothing here knows a tool: what an
 answer may differ in is declared in `harness.OUTPUTS` and `differences.py`.
+
+A client opens a connection in one of two ways: with `initialize`, which both servers know,
+or as Codex and Claude Code do by now, which only the Rust one knows: with
+`server/discover`, and with the revision and the client's capabilities in every request.
+A test that uses the fixture `opening` runs with either; `Servers.newer` is the switch.
 """
 
 from __future__ import annotations
@@ -16,6 +21,10 @@ from typing import Self
 from .harness import OUTPUTS, Case, Completed, Side, start
 
 REVISION = "2025-11-25"     # of the protocol: what every client here asks for
+# what stands in the `_meta` of every request of a client that sends no `initialize`
+NEWER = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+         "io.modelcontextprotocol/clientCapabilities": {"elicitation": {}},
+         "io.modelcontextprotocol/clientInfo": {"name": "compat", "version": "0"}}
 DEADLINE_S = 120            # how long one server may live; then it is killed
 # the tools whose answer is no object: Python's library says so in `_meta`
 WRAPPED = ("memory_index", "memory_search", "session_search")
@@ -25,8 +34,9 @@ class Client:
     """One server of `side`, started and not yet spoken to."""
 
     def __init__(self, side: Side, *, harness: str | None = None, cwd: Path | None = None,
-                 args: tuple[str, ...] = (), extra_env: dict[str, str] | None = None) -> None:
-        self.side, self._id = side, 0
+                 args: tuple[str, ...] = (), extra_env: dict[str, str] | None = None,
+                 newer: bool = False) -> None:
+        self.side, self.newer, self._id = side, newer, 0
         registration = ["--harness", harness] if harness else []
         self._log = side.root.with_name(f"{side.root.name}.stderr")
         with self._log.open("ab") as stderr:
@@ -58,12 +68,38 @@ class Client:
             assert "method" in message, f"an answer to nothing: {message}"
         return message
 
-    def ask(self, method: str, params: str | dict | None = None) -> dict:
-        """The answer to one request. `params` as text is sent as it is written."""
+    def send(self, method: str, params: dict | None = None, arguments: str | None = None) -> int:
+        """Sends a request; its id. `arguments` are those of a tool, sent as they are written."""
         self._id += 1
-        written = params if isinstance(params, str) else json.dumps(params or {}, ensure_ascii=False)
+        params = dict(params or {})
+        if self.newer:
+            params["_meta"] = {**NEWER, **(params.get("_meta") or {})}
+        written = json.dumps(params, ensure_ascii=False)
+        if arguments is not None:
+            written = f'{written[:-1]},"arguments":{arguments}}}'
         self.say(f'{{"jsonrpc":"2.0","id":{self._id},"method":"{method}","params":{written}}}')
-        return self.answer_to(self._id)
+        return self._id
+
+    def plain(self, method: str, answer: dict) -> dict:
+        """The answer without what the newer revision adds to a result, which must be there."""
+        if self.newer and "result" in answer:
+            result = answer["result"]
+            assert result.pop("resultType") == "complete", answer
+            if method != "tools/call":
+                assert (result.pop("ttlMs"), result.pop("cacheScope")) == (0, "private"), answer
+        return answer
+
+    def ask(self, method: str, params: dict | None = None) -> dict:
+        """The answer to one request."""
+        return self.plain(method, self.answer_to(self.send(method, params)))
+
+    def open(self) -> None:
+        if not self.newer:
+            self.initialize()
+            return
+        assert NEWER["io.modelcontextprotocol/protocolVersion"] \
+            in self.ask("server/discover")["result"]["supportedVersions"]
+        assert len(self.ask("tools/list")["result"]["tools"]) == 9
 
     def initialize(self) -> dict:
         result = self.ask("initialize", {"protocolVersion": REVISION, "capabilities": {},
@@ -127,13 +163,16 @@ class Servers:
     `with Servers(case, harness="codex") as both:` starts both, sets up a session with
     each and, at the end of the block, ends their input: both must exit with 0."""
 
+    newer = False       # whether the client of the Rust server sends no `initialize`
+
     def __init__(self, case: Case, **how) -> None:
         self.case = case
-        self.clients = {side: Client(side, **how) for side in (case.py, case.rs)}
+        self.clients = {side: Client(side, newer=self.newer and side is case.rs, **how)
+                        for side in (case.py, case.rs)}
 
     def __enter__(self) -> Self:
         for client in self.clients.values():
-            client.initialize()
+            client.open()
         return self
 
     def __exit__(self, kind, *_) -> None:
@@ -164,13 +203,8 @@ class Servers:
         """`tool` called once for each of `metas`, all sent before an answer is read."""
         both = []
         for client in self.clients.values():
-            idents = []
-            for meta in metas:
-                client._id += 1
-                idents.append(client._id)
-                client.say(json.dumps({"jsonrpc": "2.0", "id": client._id, "method": "tools/call",
-                                       "params": {"name": tool, "arguments": {}, "_meta": meta}}))
-            answers = [client.hear() for _ in metas]
+            idents = [client.send("tools/call", {"name": tool, "arguments": {}, "_meta": meta}) for meta in metas]
+            answers = [client.plain("tools/call", client.hear()) for _ in metas]
             assert sorted(answer["id"] for answer in answers) == idents
             by_id = {answer["id"]: shown(answer["result"]) for answer in answers}
             both.append([self.case.rendered(client.side, by_id[ident], tool, ("fastmcp-meta",))

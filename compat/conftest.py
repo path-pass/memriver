@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from . import harness
+from .mcp_client import Servers
 
 SESSION: Path | None = None             # the home and the store of the session lie in it
 STARTED_WITH: dict[str, str] = {}       # what pytest was started with, put back at the end
@@ -40,6 +41,12 @@ def pytest_unconfigure(config):
     STARTED_WITH.clear()
     shutil.rmtree(SESSION, ignore_errors=True)
     SESSION = None
+
+
+@pytest.fixture(params=[False, True], ids=["initialize", "discover"])
+def opening(request, monkeypatch) -> None:
+    """The test with either way a client opens its connection to the Rust server."""
+    monkeypatch.setattr(Servers, "newer", request.param)
 
 
 @pytest.fixture(autouse=True)

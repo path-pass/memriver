@@ -19,6 +19,8 @@ from .test_mcp_reads import codex, seeded, session
 WRITE = {"content": "x", "type": "project"}
 NOBODY = "zzzzzzzzzz"       # an id no entry has
 
+pytestmark = pytest.mark.usefixtures("opening")
+
 
 @pytest.fixture
 def case(tmp_path: Path) -> Case:

@@ -13,6 +13,8 @@ from .harness import PY, Case, Side, _checked, run, seed_store, snapshot
 from .mcp_client import Servers
 from .test_mcp_reads import seeded
 
+pytestmark = pytest.mark.usefixtures("opening")
+
 
 @pytest.fixture
 def case(tmp_path: Path) -> Case:

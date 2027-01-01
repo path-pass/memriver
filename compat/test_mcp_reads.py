@@ -20,6 +20,7 @@ from .mcp_client import Client, Servers
 from .test_hooks import hook
 
 HARNESSES = (None, "claude-code", "codex", "cursor", "kiro")
+EITHER_OPENING = pytest.mark.usefixtures("opening")
 
 
 @pytest.fixture
@@ -76,6 +77,7 @@ def test_both_sides_negotiate_the_pinned_revision(case: Case) -> None:
         assert rs.stdout.startswith(f"{expected}\nname: memriver\n".encode())
 
 
+@EITHER_OPENING
 def test_what_one_directory_reads(case: Case) -> None:
     proj = case.work / "proj"
     deploy = seeded(case, description="deploy script location")
@@ -110,6 +112,7 @@ def test_what_one_directory_reads(case: Case) -> None:
     case.assert_same_store()
 
 
+@EITHER_OPENING
 def test_the_index_in_every_kind_of_directory(case: Case) -> None:
     work = case.work
     (work / "other" / ".git").write_text("not what git writes\n")
@@ -124,12 +127,13 @@ def test_the_index_in_every_kind_of_directory(case: Case) -> None:
     assert first_lines == ["demo", "none", "none", "none", "repo"]
 
 
+@EITHER_OPENING
 def test_arguments_left_out_or_null(case: Case) -> None:
     def both_ways(both: Servers, tool: str, meta: dict | None) -> None:
-        for written in ("", ',"arguments":null'):
-            given = f'{{"name":"{tool}"{written}' + (f',"_meta":{json.dumps(meta)}' if meta else "") + "}"
+        for arguments in ({}, {"arguments": None}):
+            given = {"name": tool, **arguments, **({"_meta": meta} if meta else {})}
             py, rs = (both.clients[side].ask("tools/call", given)["result"] for side in (case.py, case.rs))
-            assert (py["isError"], rs["isError"]) == (False, False), (tool, written, py, rs)
+            assert (py["isError"], rs["isError"]) == (False, False), (given, py, rs)
             assert py["structuredContent"] == rs["structuredContent"]
             assert py["content"] == rs["content"]
     with Servers(case, cwd=case.work / "proj") as both:
@@ -139,13 +143,14 @@ def test_arguments_left_out_or_null(case: Case) -> None:
         for tool in ("memory_index", "session_register", "session_confirm"):
             both_ways(both, tool, meta)
         both.same("session_search", meta=meta)
-        for written in ("", ',"arguments":null'):
-            given = f'{{"name":"session_search"{written},"_meta":{json.dumps(meta)}}}'
+        for arguments in ({}, {"arguments": None}):
+            given = {"name": "session_search", **arguments, "_meta": meta}
             found = [both.clients[side].ask("tools/call", given)["result"]["structuredContent"]["result"]
                      for side in (case.py, case.rs)]
             assert [[item["session_id"] for item in items] for items in found] == [["left-out"]] * 2
 
 
+@EITHER_OPENING
 def test_bad_arguments_are_refused_by_both_each_in_its_own_words(case: Case) -> None:
     with Servers(case, cwd=case.work / "proj") as both:
         for tool, arguments in [
@@ -177,14 +182,12 @@ def test_bad_arguments_are_refused_by_both_each_in_its_own_words(case: Case) -> 
 
 def taken(client: Client, tool: str, arguments: str) -> bool:
     """Whether the server accepts the call's arguments, given as they stand on the wire."""
-    client._id += 1
-    client.say(f'{{"jsonrpc":"2.0","id":{client._id},"method":"tools/call",'
-               f'"params":{{"name":"{tool}","arguments":{arguments}}}}}')
+    sent = client.send("tools/call", {"name": tool}, arguments)
     if any(word in arguments for word in ("NaN", "Infinity")) and client.side.impl is not client.side.case.py.impl:
-        client.say('{"jsonrpc":"2.0","id":0,"method":"ping"}')
-        assert client.hear()["id"] == 0     # no JSON: no answer, and nothing was done
+        after = client.send("tools/list")
+        assert client.hear()["id"] == after     # no JSON: no answer, and nothing was done
         return False
-    answer = client.answer_to(client._id)
+    answer = client.answer_to(sent)
     if "error" in answer:
         assert answer["error"]["code"] == -32600
         return False
@@ -229,6 +232,7 @@ def fractions() -> list[str]:
     return list(dict.fromkeys(found))
 
 
+@EITHER_OPENING
 def test_a_number_python_refuses_is_never_acted_on(case: Case) -> None:
     # no entry has this id, so a version that is taken changes nothing
     places = [("memory_search", '{{"query":"x","limit":{}}}'),
@@ -247,20 +251,21 @@ def test_a_number_python_refuses_is_never_acted_on(case: Case) -> None:
             assert {answer[0] for answer in answers.values()} == {True, False}
 
 
-@pytest.mark.parametrize(("method", "names"), [("tools/list", "tools"), ("prompts/list", "prompts"),
-                                               ("resources/list", "resources"),
-                                               ("resources/templates/list", "resourceTemplates")])
-def test_what_a_request_for_a_list_gets(case: Case, method: str, names: str) -> None:
+@EITHER_OPENING
+def test_what_a_request_for_a_list_gets(case: Case) -> None:
     answered = [{}, {"cursor": None}, {"cursor": "x"}, {"cursor": ""}, {"more": 1}, {"_meta": {"progressToken": 1}}]
     refused = [{"cursor": 7}, {"cursor": True}, {"cursor": {}}, {"_meta": {"progressToken": 1.5}}, {"task": 7}]
     with Servers(case, cwd=case.work / "proj") as both:
-        for params in answered + refused:
-            py, rs = (client.ask(method, params) for client in both.clients.values())
-            if params in refused:
-                assert py == rs and "error" in py, (params, py, rs)
-            else:
-                py, rs = ([item["name"] for item in answer["result"][names]] for answer in (py, rs))
-                assert py == rs and len(py) == (9 if names == "tools" else 0), (params, py, rs)
+        for method, names, count in [("tools/list", "tools", 9), ("prompts/list", "prompts", 0),
+                                     ("resources/list", "resources", 0),
+                                     ("resources/templates/list", "resourceTemplates", 0)]:
+            for params in answered:
+                py, rs = ([item["name"] for item in client.ask(method, params)["result"][names]]
+                          for client in both.clients.values())
+                assert py == rs and len(py) == count, (method, params, py, rs)
+            for params in refused:
+                py, rs = (client.ask(method, params)["error"] for client in both.clients.values())
+                assert py == rs, (method, params, py, rs)
 
 
 def test_input_that_ends_early_is_no_failure(case: Case) -> None:
@@ -280,6 +285,7 @@ def test_input_that_ends_early_is_no_failure(case: Case) -> None:
         assert [client.close() for client in pair] == [0, 0], lines
 
 
+@EITHER_OPENING
 @pytest.mark.parametrize("harness", [None, "codex"])
 def test_a_store_of_an_older_schema_is_one_sentence(case: Case, harness: str | None) -> None:
     meta = session(case, "older", case.work / "proj") if harness else None

@@ -15,6 +15,8 @@ from .mcp_client import Servers
 from .test_hooks import additional_context, hook
 from .test_mcp_reads import codex, session
 
+pytestmark = pytest.mark.usefixtures("opening")
+
 
 @pytest.fixture
 def case(tmp_path: Path) -> Case:
