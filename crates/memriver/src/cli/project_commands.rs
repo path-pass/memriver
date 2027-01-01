@@ -4,6 +4,7 @@
 //! of them ever creates or changes a file inside a target directory. Every rule and
 //! every write is the core's; this module owns the plan text and the sentences.
 
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use memriver_core::application::projects::{InitError, ProjectService};
@@ -289,7 +290,10 @@ pub(crate) fn unbind(
 ) -> Outcome {
     let (projects, store) = opened(root, inv)?;
     let literal = absolute(Some(directory), inv.cwd);
-    let literal = literal.to_string_lossy();
+    // only shown, and as Python shows it: a space for each byte that is not UTF-8
+    let shown: String = (literal.as_os_str().as_bytes().utf8_chunks())
+        .flat_map(|chunk| [visible(chunk.valid()), " ".repeat(chunk.invalid().len())])
+        .collect();
     let (plan, afterwards) = match projects.plan_unbind(project_id, &literal, inv.cwd) {
         Ok(planned) => planned,
         Err(CoreError::BindingRefused {
@@ -300,13 +304,12 @@ pub(crate) fn unbind(
                 BindingReason::NoSuchProject => no_such_project(project_id, inv),
                 BindingReason::BindingChanged => {
                     inv.say(format_args!(
-                        "refused: {} is not bound to {project_id}\n",
-                        visible(&literal)
+                        "refused: {shown} is not bound to {project_id}\n"
                     ));
                     Ok(2)
                 }
                 reason => {
-                    let line = refusal(reason, other.as_deref(), &literal, &store);
+                    let line = refusal(reason, other.as_deref(), &shown, &store);
                     inv.say(format_args!("{line}\n"));
                     Ok(2)
                 }

@@ -404,7 +404,7 @@ impl ProjectStore {
     pub fn plan_unbind(
         &self,
         project_id: &str,
-        root: &str,
+        root: impl AsRef<Path>,
         cwd: &Path,
     ) -> Result<(UnbindPlan, Resolution), CoreError> {
         if !is_id(project_id) {
@@ -419,7 +419,7 @@ impl ProjectStore {
         let stored = project(&found)?
             .0
             .root
-            .filter(|stored| names_root(root, stored))
+            .filter(|stored| names_root(root.as_ref(), stored))
             .ok_or(refused(BindingReason::BindingChanged))?;
         let resolution = self.resolve(cwd, Some((project_id, &stored)), None)?;
         let plan = UnbindPlan {
@@ -534,9 +534,9 @@ fn adoptable(conn: Option<&Connection>, project_id: &str) -> Result<Project, Cor
 
 /// Whether `given` names the stored root: by its spelling first, then by its strict real
 /// path; the path need not exist.
-fn names_root(given: &str, stored: &str) -> bool {
-    given == stored
-        || directories::realpath(&directories::tidied(Path::new(given)), true)
+fn names_root(given: &Path, stored: &str) -> bool {
+    given.as_os_str() == stored
+        || directories::realpath(&directories::tidied(given), true)
             .is_ok_and(|real| real.as_os_str() == stored)
 }
 

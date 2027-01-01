@@ -4,8 +4,10 @@
 
 mod common;
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, BufRead, Read};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 
@@ -986,6 +988,27 @@ fn unbind_resolves_a_relative_directory_against_the_injected_cwd() {
     );
     check(&done, 0, &expected);
     assert_eq!(place.root_of(&id), None);
+}
+
+#[test]
+fn unbind_from_a_directory_that_is_not_utf8_never_takes_it_for_another_one() {
+    // read as text its name is that of the bound directory
+    let place = place();
+    let named = place.tmp.join("a\u{fffd}");
+    fs::create_dir(&named).unwrap();
+    let id = place.init_bound(&named, "other");
+    let cwd = place.tmp.join(OsStr::from_bytes(b"a\xff"));
+    // macOS makes no such directory: there it is one that is not there
+    #[cfg(target_os = "linux")]
+    fs::create_dir(&cwd).unwrap();
+    let done = place.run_from(&cwd, &["project", "unbind", &id, ".", "--yes"]);
+    let shown = s(&place.tmp.join("a "));
+    check(
+        &done,
+        2,
+        &format!("refused: {shown} is not bound to {id}\n"),
+    );
+    assert_eq!(place.root_of(&id), Some(s(&named)));
 }
 
 #[test]

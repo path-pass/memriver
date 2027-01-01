@@ -138,7 +138,7 @@ impl ProjectService {
     pub fn plan_unbind(
         &self,
         project_id: &str,
-        root: &str,
+        root: impl AsRef<Path>,
         cwd: &Path,
     ) -> Result<(UnbindPlan, Resolution), CoreError> {
         self.project_store.plan_unbind(project_id, root, cwd)
