@@ -210,6 +210,41 @@ fn what_each_spelling_without_initialize_gets() {
     }
 }
 
+/// The SDK settles on the revision as soon as the two members are right, before the request
+/// is looked at here: also one that is refused here leaves a process that refuses plain
+/// requests, and `initialize` takes nothing of that back. A request whose members are
+/// wrong is the SDK's to refuse and settles nothing (`served` above).
+#[test]
+fn a_request_refused_here_settles_the_revision_too() {
+    let world = world();
+    let meta = json!({VERSION: "2026-07-28", CAPABILITIES: {}});
+    let index = json!({"name": "memory_index", "_meta": meta});
+    for (method, mut params, member, value) in [
+        ("tools/list", json!({"_meta": meta}), "cursor", json!(7)),
+        ("resources/list", json!({"_meta": meta}), "cursor", json!(7)),
+        ("tools/call", index.clone(), "task", json!(7)),
+        ("tools/call", index, "task", json!({})),
+    ] {
+        params[member] = value;
+        let mut server = fresh(&world);
+        let answer = server.ask(request(1, method, params.clone()));
+        let refusal = json!({"code": -32602, "message": "Invalid request parameters", "data": ""});
+        assert_eq!(answer["error"], refusal, "{method} {params}");
+        assert_eq!(shape(&server.ask(ping(&json!(2)))), "-32602", "{method}");
+        assert_eq!(server.initialize()["protocolVersion"], "2025-11-25");
+        for meta in [Value::Null, meta.clone()] {
+            let wanted = if meta.is_null() {
+                "-32602"
+            } else {
+                "cacheScope resultType tools ttlMs"
+            };
+            let answer = server.ask(request(3, "tools/list", json!({"_meta": meta})));
+            assert_eq!(shape(&answer), wanted, "after {method} {params}");
+        }
+        server.finish_quietly();
+    }
+}
+
 /// memriver has no resources and no prompts and says so in its capabilities; a client may
 /// ask for the lists all the same, and Codex does, without `initialize`.
 #[test]
