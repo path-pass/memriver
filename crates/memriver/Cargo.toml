@@ -1,0 +1,27 @@
+[package]
+name = "memriver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap = { version = "4", default-features = false, features = ["derive", "std", "help", "usage", "error-context"] }
+libc = "0.2"
+memriver-core = { path = "../memriver-core" }
+# exact: the protocol a client meets is this version's
+rmcp = { version = "=3.17.1", default-features = false, features = ["server"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+# exact, as in memriver-core: the parser decides which settings files are read
+toml = { version = "=0.9.12", default-features = false, features = ["parse", "preserve_order", "std"] }
+tokio = { version = "1", features = ["rt", "io-std", "io-util", "sync", "macros"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+# exact, as in memriver-core: it carries the Unicode tables `visible` reads
+unicode-properties = "=0.1.5"
+
+[dev-dependencies]
+futures = "0.3"
+memriver-test-support = { path = "../memriver-test-support" }
+# as in memriver-core: the tests plant rows no command writes
+rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled"] }
+tokio = { version = "1", features = ["time"] }

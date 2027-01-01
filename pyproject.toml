@@ -12,3 +12,4 @@ asyncio_mode = "auto"
 testpaths = ["packages/memriver-core/tests", "packages/memriver-dream/tests",
              "packages/memriver/tests", "tools"]
 addopts = "--import-mode=importlib"
+markers = ["live-mixed: Python acts on what Rust just did, or both run at once; no recording can stand in for it"]

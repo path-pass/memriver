@@ -1,0 +1,4 @@
+{"name":"Chinese field suffix","text_hex":"746f6b656ee580bc3d6d375166335678395a7054324b683657624e","python":"generic-api-key","rust":"generic-api-key","difference":null}
+{"name":"numeric field suffix","text_hex":"746f6b656ec2b23d6d375166335678395a7054324b683657624e","python":"generic-api-key","rust":"generic-api-key","difference":null}
+{"name":"combining mark after the field name","text_hex":"746f6b656ecd853d6d375166335678395a7054324b683657624e","python":null,"rust":null,"difference":null}
+{"name":"non-ASCII character inside the value","text_hex":"746f6b656ee580bc3d6d375166335678395ae580bc7054324b683657624e","python":"generic-api-key","rust":null,"difference":"a"}
