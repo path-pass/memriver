@@ -25,6 +25,9 @@ pub const DEFAULT_API_KEY_ENV: &str = "TYPESAFE_API_KEY"; // jev: the variable t
 // the hooks: what either harness forwards inline, in the unit it counts (`compose::measure`)
 pub const INLINE_LIMIT: usize = 10_000;
 
+// the MCP server: tools that run at once, as many as the Python server's worker threads
+pub const TOOLS_AT_ONCE: usize = 40;
+
 // [classifier]; executor (and executor_path for claude/codex) has no default
 pub const CLASSIFIER_TABLE: &str = "classifier";
 pub const DEFAULT_HEADLESS_TIMEOUT_S: u64 = 60; // one claude/codex classification

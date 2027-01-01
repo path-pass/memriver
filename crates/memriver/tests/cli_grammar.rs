@@ -44,31 +44,9 @@ fn the_version_is_printed_alone_and_survives_the_legacy_store_options() {
 }
 
 #[test]
-fn the_form_without_a_command_is_serve() {
-    // every registration written before the commands existed spells the server so
-    for args in [
-        &[][..],
-        &["--root", "R", "--project-dir", "D"],
-        &["--project-dir=D"],
-        &["serve"],
-        &[
-            "serve",
-            "--root",
-            "R",
-            "--project-dir",
-            "D",
-            "--harness",
-            "cursor",
-        ],
-    ] {
-        let done = run(args);
-        assert_eq!(
-            (done.code, done.stdout.as_str(), done.stderr.as_str()),
-            (2, "", "memriver: not implemented\n"),
-            "{args:?}"
-        );
-    }
-    // an unknown first word stays an error: it is never served
+fn what_is_no_command_is_never_served() {
+    // the forms that are served are in tests/mcp_serve.rs: the server talks over the
+    // process's own streams
     usage_error(&["nothing"]);
     usage_error(&["--harness", "codex"]);
 }

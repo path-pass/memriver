@@ -213,7 +213,7 @@ thread_local! {
 /// is caught inside the session service and recorded as `scan-error`; the default
 /// panic hook would still write its line to stderr first, which UserPromptSubmit must
 /// never do. Other threads keep their panic lines.
-fn quietly<T>(body: impl FnOnce() -> T) -> T {
+pub(crate) fn quietly<T>(body: impl FnOnce() -> T) -> T {
     static INSTALL: Once = Once::new();
     INSTALL.call_once(|| {
         let previous = std::panic::take_hook();

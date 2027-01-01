@@ -17,6 +17,8 @@ use memriver_core::models::session::Harness;
 use memriver_core::settings::{Env, SettingsError, load_settings};
 use memriver_core::{Services, build_services};
 
+use crate::classifier::build_classifier;
+use crate::settings::load_classifier_settings;
 use args::{Cli, Command, ProjectCommand};
 
 /// The streams of one invocation.
@@ -55,7 +57,7 @@ pub(crate) enum Stop {
 }
 
 /// The fixed name of an error's kind: no id, no path, nothing of a user's.
-fn kind(error: &CoreError) -> &'static str {
+pub(crate) fn kind(error: &CoreError) -> &'static str {
     match error {
         CoreError::BatchConflict { .. } => "batch-conflict",
         CoreError::BindingRefused { .. } => "binding-refused",
@@ -260,13 +262,34 @@ fn dispatch(command: Command, inv: &mut Invocation) -> Outcome {
             inv.say(format_args!("{}\n", env!("CARGO_PKG_VERSION")));
             Ok(0)
         }
+        Command::Serve(args) => serve(&args, inv),
         Command::Hook(args) => Ok(hook(&args, inv)),
-        Command::Serve(_)
-        | Command::Install(_)
+        Command::Install(_)
         | Command::Uninstall(_)
         | Command::Doctor(_)
         | Command::Dream { .. } => not_implemented(inv.io),
     }
+}
+
+/// The MCP server. It talks over the process's own stdin and stdout, not the streams of
+/// `inv`: what an MCP client shows of a server that did not start is its one line on
+/// stderr, so an unusable setting stops it before it says anything.
+fn serve(args: &args::Serve, inv: &Invocation) -> Outcome {
+    let root = args.root.as_ref().map(|root| inv.cwd.join(root));
+    let settings = load_settings(root.as_deref(), inv.env, inv.home)?;
+    let table = load_classifier_settings(&settings.root)?;
+    let classifier = build_classifier(table.as_ref(), inv.env);
+    let services = build_services(&settings, inv.home, inv.env, classifier);
+    let project_dir = match &args.project_dir {
+        Some(directory) => inv.cwd.join(directory),
+        None => inv.cwd.to_path_buf(),
+    };
+    Ok(crate::mcp::serve(
+        services,
+        args.harness,
+        &project_dir,
+        inv.env,
+    ))
 }
 
 /// One hook event over the payload on stdin. Input that cannot be read, or is not UTF-8,

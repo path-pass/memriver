@@ -98,6 +98,76 @@ pub const MOVE_NOTICE_PENDING: &str = "[memriver] This session moved with /cd to
 
 pub const STOP_NUDGE: &str = "[memriver] Before finishing: if this session produced durable facts (user preferences, project decisions, corrections) that are not saved yet, save them with memory_write or memory_update; otherwise do nothing.";
 
+// What a failed tool answers the agent with. `mcp::error_map` chooses between them.
+
+pub const COULD_NOT_READ_STORE: &str = "could not read the memory store";
+
+pub const UNSUPPORTED_STORE: &str = "The memory store is at schema version {version}, which this memriver does not support; no change was made.";
+
+// global is readable in every session and writable in none: the agent is told to stop
+// rather than to look for another way in
+pub const GLOBAL_READ_ONLY: &str = "global memories are read-only to agents; no change was made. Tell the user; do not retry through another entry or edit the store directly.";
+
+// why there is no writable project, and what to ask for: for a server that answers for
+// one directory
+pub const NO_PROJECT_NONE: &str = "no writable project: this directory is not registered. No memory was saved. Ask the user to choose a project root and run memriver project init; do not run it yourself.";
+
+pub const NO_PROJECT_DEGRADED: &str = "no writable project: this directory could not be matched to one project. No memory was saved. Ask the user to run memriver project explain.";
+
+pub const NO_PROJECT_UNAVAILABLE: &str = "no writable project: the memory store could not be read. No memory was saved. Ask the user to run memriver doctor.";
+
+pub const NO_PROJECT_REGISTERED: &str = "no writable project: the registered project could not be found in the store. No memory was saved. Ask the user to run memriver project explain.";
+
+// the same for a session's stored row, whose project never re-resolves on its own
+pub const SESSION_NO_PROJECT_NONE: &str = "no writable project: this session has no project. No memory was saved. Ask the user to run memriver project init in the directory this session is working in, then call session_register; do not run memriver project init yourself unless they ask.";
+
+pub const SESSION_NO_PROJECT_DEGRADED: &str = "no writable project: this session's project no longer exists or became global. No memory was saved. Ask the user to start a new session.";
+
+// why a session may not use a project
+pub const SESSION_PENDING: &str =
+    "this session is awaiting the user's confirmation; ask the user, then call session_confirm";
+
+pub const SESSION_PENDING_NO_CANDIDATE: &str = "this session is not registered, and its recorded directory is not in any registered project; once the user has run memriver project init in the directory this session is working in, call session_register";
+
+pub const SESSION_UNIDENTIFIED: &str = "this session is not registered with memriver: its hooks may not be installed (memriver install) or trusted (Codex asks on start), or the harness sent no session id; ask the user to fix that, then start a new session";
+
+pub const SESSION_CANDIDATE_CHANGED: &str =
+    "the proposed project changed since memriver proposed it; ask the user to start a new session";
+
+pub const SESSION_CANDIDATE_MOVED: &str = "the project proposed for this session changed after a /cd before it was confirmed; nothing was registered. Ask the user again about the project the latest memriver notice names, and call session_confirm only if they agree";
+
+pub const SESSION_TOOLS_UNAVAILABLE: &str =
+    "session tools are not available for this harness registration";
+
+/// Beside the header when `session_register` found no project: the header alone would only
+/// repeat the state, not that the call looked and found nothing.
+pub const NOTHING_TO_REGISTER: &str = "no registered project covers this session's directory or the one this call came from; nothing was registered";
+
+pub const COULD_NOT_CONFIRM: &str =
+    "could not confirm this session; ask the user to run memriver doctor";
+
+pub const COULD_NOT_REGISTER: &str =
+    "could not register this session; ask the user to run memriver doctor";
+
+pub const COULD_NOT_WRITE: &str = "could not write entry";
+
+// each of these is followed by `: <id>` when the caller's id is one
+pub const COULD_NOT_READ: &str = "could not read entry";
+
+pub const COULD_NOT_UPDATE: &str = "could not update entry";
+
+pub const COULD_NOT_DELETE: &str = "could not delete entry";
+
+pub const NO_SUCH_ENTRY: &str = "no such entry";
+
+pub const VERSION_CONFLICT: &str = "{subject} changed since you read it, possibly by your own earlier call that was interrupted; no change was made. {recovery}";
+
+// an entry that still reads back is not deleted, whatever edit it shows
+pub const VERSION_CONFLICT_UPDATE: &str = "Call memory_read again: if it already shows your edit, nothing is left to do; otherwise retry with its version.";
+
+pub const VERSION_CONFLICT_DELETE: &str =
+    "Call memory_read again and delete with its version if it should still go.";
+
 /// `template` with each `{name}` replaced by its value, in one pass: a value that holds
 /// another field's name stays as it is (Python's `str.format`).
 fn fill(template: &str, fields: &[(&str, &str)]) -> String {
@@ -130,6 +200,21 @@ pub fn pending_notice(entry_cwd: &str, target: Option<&str>) -> String {
         ),
         None => fill(PENDING_NOTICE_NO_PROJECT, &[("entry_cwd", entry_cwd)]),
     }
+}
+
+/// A tool's answer over a store of an older schema.
+pub fn unsupported_store(version: i64) -> String {
+    fill(UNSUPPORTED_STORE, &[("version", &version.to_string())])
+}
+
+/// A tool's answer to a version that is not the entry's: `id` when it is one, and what to
+/// do next.
+pub fn version_conflict(id: Option<&str>, recovery: &str) -> String {
+    let subject = id.map_or("entry".to_string(), |id| format!("entry {id}"));
+    fill(
+        VERSION_CONFLICT,
+        &[("subject", &subject), ("recovery", recovery)],
+    )
 }
 
 /// Where a `/cd` took a session, as the move notice says it.

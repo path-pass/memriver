@@ -1,7 +1,7 @@
 //! Composition only: gather the environment, the home and the arguments, then run.
 
 use std::ffi::OsString;
-use std::io::{IsTerminal, Write};
+use std::io::{BufReader, IsTerminal, Write};
 use std::path::PathBuf;
 
 use memriver::cli::{Io, run};
@@ -80,19 +80,20 @@ fn main() {
             std::process::exit(code);
         }
     };
+    // none of the three is locked: the MCP server reads and writes them from other threads
     let stdin = std::io::stdin();
     let stdin_is_tty = stdin.is_terminal();
-    let mut stdout = std::io::stdout().lock();
+    let mut stdout = std::io::stdout();
     let code = run(
         argv,
         &env,
         &home,
         &cwd,
         &mut Io {
-            stdin: &mut stdin.lock(),
+            stdin: &mut BufReader::new(stdin),
             stdin_is_tty,
             stdout: &mut stdout,
-            stderr: &mut std::io::stderr().lock(),
+            stderr: &mut std::io::stderr(),
         },
     );
     let _ = stdout.flush();
