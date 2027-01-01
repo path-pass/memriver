@@ -9,7 +9,7 @@ clap = { version = "4", default-features = false, features = ["derive", "std", "
 libc = "0.2"
 memriver-core = { path = "../memriver-core" }
 serde = "1"
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 # exact, as in memriver-core: the parser decides which settings files are read
 toml = { version = "=0.9.12", default-features = false, features = ["parse", "preserve_order", "std"] }
 # exact, as in memriver-core: it carries the Unicode tables `visible` reads
