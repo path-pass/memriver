@@ -277,7 +277,9 @@ impl ProjectStore {
         if let Some(terms) = terms {
             // ponytail: the keyword match runs here over one project's rows (NFKC and
             // case folding, which SQLite's LIKE cannot do); FTS5 with CJK bigrams when a
-            // project outgrows it
+            // project outgrows it: from 8,193 memories on, repeated searches take the server to
+            // 171 MB and more (25 at 8,192), because every row is read and macOS's allocator
+            // keeps the large blocks that are freed; nothing fails
             matches = rank_memories(&terms, matches);
         }
         matches.truncate(limit.unwrap_or(usize::MAX));
