@@ -862,6 +862,34 @@ KINDS = {
         f"  the current directory resolves afterwards: registered <project:1>\n")),
     "project-init": (f"refused: /a is already bound to project {B}\n",
                      "refused: /a is already bound to project <project:1>\n"),
+    # the tools of the MCP server; what stands inside a string of the JSON is free text
+    "memory_index": (
+        (f"project: demo [{B}] (root /w)\n- [user, global] {A}: cue {A}\n- [project] {B}: x 茶\n"
+        f"- [tag, global] {A}: y\nproject: other [{B}]\n"),
+        (f"project: demo [<project:1>] (root /w)\n- [user, global] <memory:1>: cue {A}\n"
+        f"- [project] <memory:2>: x 茶\n- [tag, global] {A}: y\nproject: other [{B}]\n")),
+    "memory_read": (
+        (f'{{"id":"{A}","project_id":"{B}","created":"{T}","updated":"{T}","body":"\\"id\\":\\"{A}\\" {T}"}}\n'
+        f"no such entry: {A}\nentry {A} changed since you read it, {A}\nno such entry: {A} {A}\n"),
+        ('{"id":"<memory:1>","project_id":"<project:1>","created":"<t:1>","updated":"<t:1>",'
+        f'"body":"\\"id\\":\\"{A}\\" {T}"}}\n'
+        f"no such entry: <memory:1>\nentry <memory:1> changed since you read it, {A}\nno such entry: {A} {A}\n")),
+    "memory_search": (f'[{{"id":"{A}","snippet":"\\"id\\":\\"{A}\\""}},{{"id":"{B}","snippet":"{B}"}}]\n',
+                      f'[{{"id":"<memory:1>","snippet":"\\"id\\":\\"{A}\\""}},{{"id":"<memory:2>","snippet":"{B}"}}]\n'),
+    "memory_write": (f'{{"id":"{A}","project_id":"{B}"}}\nproject {B}\n',
+                     f'{{"id":"<memory:1>","project_id":"<project:1>"}}\nproject {B}\n'),
+    "memory_update": (f'{{"id":"{A}","updated":"{T}","version":2}}\ncould not update entry: {A}\n{T} {A}\n',
+                      f'{{"id":"<memory:1>","updated":"<t:1>","version":2}}\ncould not update entry: <memory:1>\n{T} {A}\n'),
+    "memory_delete": (f'{{"deleted":"{A}"}}\ncould not delete entry: {A}\n{{"id":"{A}"}}\n',
+                      f'{{"deleted":"<memory:1>"}}\ncould not delete entry: <memory:1>\n{{"id":"{A}"}}\n'),
+    "session_search": (
+        (f'[{{"project":"{B}","entry_cwd":"{B}","first_recorded":"{T}","last_active_at":"{T}",'
+        f'"first_prompt":{{"at":"{T}","text":"\\"project\\":\\"{B}\\" {T}"}}}}]\n'),
+        (f'[{{"project":"<project:1>","entry_cwd":"{B}","first_recorded":"<t:1>","last_active_at":"<t:1>",'
+        f'"first_prompt":{{"at":"<t:1>","text":"\\"project\\":\\"{B}\\" {T}"}}}}]\n')),
+    **{tool: (f"project: demo [{B}] (root /w)\nproject: other [{B}] and {B}\n",
+              f"project: demo [<project:1>] (root /w)\nproject: other [{B}] and {B}\n")
+       for tool in ("session_confirm", "session_register")},
 }
 
 
@@ -873,9 +901,10 @@ def test_a_kind_names_the_generated_values_in_its_declared_places_only(tmp_path,
     side.names.update({("memory", A): "<memory:1>", ("project", B): "<project:1>",
                        ("change", C): "<change:1>", ("memory", B): "<memory:2>"})
     side.times[T] = "<t:1>"
-    # the store the output is read against: one change, as `history` shows it
-    store = harness.Snapshot(tables={"changes": [
-        {"change_id": C, "at": T, "changed_by": "seed", "changed_via": None}]})
+    # the store the output is read against: one change, as `history` shows it, and one project
+    store = harness.Snapshot(tables={
+        "changes": [{"change_id": C, "at": T, "changed_by": "seed", "changed_via": None}],
+        "projects": [{"id": B, "name": "demo", "root": "/w"}]})
     monkeypatch.setattr(harness, "snapshot", lambda root: store)
     assert case.rendered(side, Completed(printed.encode(), b"", 0), kind)[0] == named
 
