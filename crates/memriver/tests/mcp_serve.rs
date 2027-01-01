@@ -210,26 +210,41 @@ fn what_each_spelling_without_initialize_gets() {
     }
 }
 
-/// The SDK settles on the revision as soon as the two members are right, before the request
-/// is looked at here: also one that is refused here leaves a process that refuses plain
-/// requests, and `initialize` takes nothing of that back. A request whose members are
-/// wrong is the SDK's to refuse and settles nothing (`served` above).
+/// The SDK settles on the revision as soon as the two members are right, before anything
+/// else of the request is looked at: also one that is refused then, by the SDK or here,
+/// leaves a process that refuses plain requests, and `initialize` takes nothing of that
+/// back. Only wrong members or an unknown revision settle nothing (`served` above).
 #[test]
-fn a_request_refused_here_settles_the_revision_too() {
+fn a_request_refused_after_its_members_settles_the_revision_too() {
+    const SDK: &str = "invalid parameters for tools/call";
+    const HERE: &str = "Invalid request parameters";
     let world = world();
     let meta = json!({VERSION: "2026-07-28", CAPABILITIES: {}});
     let index = json!({"name": "memory_index", "_meta": meta});
-    for (method, mut params, member, value) in [
-        ("tools/list", json!({"_meta": meta}), "cursor", json!(7)),
-        ("resources/list", json!({"_meta": meta}), "cursor", json!(7)),
-        ("tools/call", index.clone(), "task", json!(7)),
-        ("tools/call", index, "task", json!({})),
+    for (method, mut params, member, value, refusal) in [
+        (
+            "tools/list",
+            json!({"_meta": meta}),
+            "cursor",
+            json!(7),
+            HERE,
+        ),
+        (
+            "resources/list",
+            json!({"_meta": meta}),
+            "cursor",
+            json!(7),
+            HERE,
+        ),
+        ("tools/call", index.clone(), "task", json!(7), HERE),
+        ("tools/call", index.clone(), "task", json!({}), HERE),
+        ("tools/call", index, "arguments", json!(7), SDK),
     ] {
         params[member] = value;
         let mut server = fresh(&world);
         let answer = server.ask(request(1, method, params.clone()));
-        let refusal = json!({"code": -32602, "message": "Invalid request parameters", "data": ""});
-        assert_eq!(answer["error"], refusal, "{method} {params}");
+        assert_eq!(shape(&answer), "-32602", "{method} {params}");
+        assert_eq!(answer["error"]["message"], refusal, "{method} {params}");
         assert_eq!(shape(&server.ask(ping(&json!(2)))), "-32602", "{method}");
         assert_eq!(server.initialize()["protocolVersion"], "2025-11-25");
         for meta in [Value::Null, meta.clone()] {
