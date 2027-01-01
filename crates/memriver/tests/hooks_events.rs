@@ -793,6 +793,8 @@ fn invalid_json_on_session_start_writes_the_fixed_stderr_line_exit_0() {
     hooks.ensure_store();
     let deep = format!("{}{}", "[".repeat(1_000_000), "]".repeat(1_000_000));
     let not_utf8: &[u8] = b"\xff\xfe";
+    // JSON but for one byte, in a member nobody reads
+    let inside: &[u8] = b"{\"session_id\": \"s\", \"source\": \"startup\", \"extra\": \"\xff\"}";
     for harness in HARNESSES {
         for payload in [
             &b"not-json"[..],
@@ -802,6 +804,7 @@ fn invalid_json_on_session_start_writes_the_fixed_stderr_line_exit_0() {
             b"null",
             deep.as_bytes(),
             not_utf8,
+            inside,
         ] {
             let done = hooks.raw("session-start", harness, payload, &[], &hooks.env);
             assert_eq!(
@@ -880,6 +883,7 @@ fn other_events_are_silent_on_bad_input() {
                 b"null",
                 b"{not json",
                 b"\xff",
+                b"{\"session_id\": \"s\", \"prompt\": \"hi\", \"tool_use_id\": \"toolu_1\", \"extra\": \"\xff\"}",
             ] {
                 let done = hooks.raw(event, harness, payload, &[], &hooks.env);
                 assert_eq!(done, silent(), "{event} {payload:?}");
