@@ -187,7 +187,7 @@ def taken(client: Client, tool: str, arguments: str) -> bool:
         after = client.send("tools/list")
         assert client.hear()["id"] == after     # no JSON: no answer, and nothing was done
         return False
-    answer = client.answer_to(sent)
+    answer = client.plain("tools/call", client.answer_to(sent))
     if "error" in answer:
         assert answer["error"]["code"] == -32600
         return False
