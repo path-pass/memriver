@@ -899,6 +899,30 @@ fn other_events_are_silent_on_bad_input() {
 }
 
 #[test]
+fn a_due_session_neither_stops_nor_ends_on_one_byte_that_is_not_utf8() {
+    let with = |byte: u8| {
+        let start = format!(r#"{{"session_id": "{SID}", "stop_hook_active": false, "extra": ""#);
+        [start.as_bytes(), &[byte], br#""}"#].concat()
+    };
+    for harness in HARNESSES {
+        let hooks = hooks();
+        let demo = hooks.dir("demo");
+        hooks.bind("demo", &demo);
+        due(&hooks, &demo, harness);
+        let send = |event: &str, byte| hooks.raw(event, harness, &with(byte), &[], &hooks.env);
+        let before = hooks.files();
+        for event in ["stop", "session-end"] {
+            assert_eq!(send(event, 0xff), silent(), "{harness} {event}");
+            assert!(hooks.files() == before, "{harness} {event}");
+        }
+        // with a valid byte in its place both events act
+        assert_eq!(send("stop", b'x'), nudge(), "{harness}");
+        assert_eq!(send("session-end", b'x'), silent(), "{harness}");
+        assert!(hooks.session(harness).ended_at.is_some(), "{harness}");
+    }
+}
+
+#[test]
 fn no_store_means_no_output_and_no_file_created() {
     let hooks = hooks();
     let demo = hooks.dir("demo");
