@@ -439,7 +439,11 @@ fn two_calls_with_the_same_id_are_both_carried_out() {
     drop(store);
     let (lines, code, stderr) = server.finish();
     assert_eq!((code, stderr.as_str()), (0, ""));
-    assert!(lines.iter().all(|line| line["id"] == 1), "{lines:?}");
+    assert_eq!(lines.len(), 1, "{lines:?}"); // of which of the two is open
+    assert_eq!(
+        (&lines[0]["id"], &lines[0]["result"]["isError"]),
+        (&json!(1), &json!(false))
+    );
     assert_eq!(world.bodies(), ["one", "two"]);
 }
 
