@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from . import conftest, harness
-from .harness import PY, REPO, run
+from .harness import PY, REPO, run, start
 
 ENV = ["/usr/bin/env"]
 # What this module was imported with, which is what the top of any case's module sees.
@@ -109,6 +109,22 @@ def test_run_refuses_a_path_the_child_would_find_outside_tmp_path(tmp_path, monk
     done = run(PY, ["list", "--root", "link/../store"], cwd=case,
                home=Path("home"), root=Path("deep/../store"))
     assert (done.stdout, done.stderr, done.code) == (b"", b"", 0)
+
+
+def test_a_server_left_running_is_held_to_the_same_rules(tmp_path):
+    inside = {"home": tmp_path / "home", "root": tmp_path / "store", "cwd": tmp_path}
+    outside = tmp_path.parent
+    with (tmp_path / "stderr").open("wb") as stderr:
+        for args, where in ((["serve"], {**inside, "home": outside}), (["serve"], {**inside, "root": outside}),
+                            (["serve"], {**inside, "cwd": outside}), (["serve"], {**inside, "root": ""}),
+                            (["serve", "--root", str(outside)], inside), (["serve", "--ro=../x"], inside),
+                            (["serve"], {**inside, "extra_env": {"HOME": str(outside)}})):
+            with pytest.raises(AssertionError, match="outside|is empty"):
+                start(PY, args, stderr=stderr, **where)
+        running = start(ENV, [], stderr=stderr, extra_env={"EXTRA": "1"}, **inside)
+        said, _ = running.communicate()
+    assert sorted(said.decode().splitlines()) == [
+        "EXTRA=1", f"HOME={tmp_path / 'home'}", f"MEMRIVER_ROOT={tmp_path / 'store'}", "PATH=/usr/bin:/bin"]
 
 
 def _never_started(monkeypatch) -> list:

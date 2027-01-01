@@ -247,9 +247,22 @@ def test_the_ledger_has_lines_put_off_and_none_past_its_phase():
     targets = parse(LEDGER.read_text()).targets
     waiting = sorted(key.split("::")[1] for key, target in targets.items()
                      if target.startswith("n/a until phase "))
-    assert waiting == ["test_a_server_built_before_bind_keeps_its_identity",
-                       "test_find_git_root_climbs_past_a_looping_git_marker",
-                       "test_find_git_root_is_kept_for_installers",
-                       "test_find_git_root_raises_when_a_marker_cannot_be_checked",
-                       "test_hook_and_memory_index_render_the_same_project_identically",
-                       "test_hook_and_server_cannot_name_different_projects"]
+    assert waiting == [
+        "test_a_broken_settings_file_gives_doctor_the_named_line_and_exit_two",
+        "test_a_broken_settings_file_stops_install_before_any_change",
+        "test_bad_env_value_gives_doctor_the_named_line_and_exit_two",
+        "test_doctor_rejects_a_non_positive_stale_days_without_a_traceback",
+        "test_find_git_root_climbs_past_a_looping_git_marker",
+        "test_find_git_root_is_kept_for_installers",
+        "test_find_git_root_raises_when_a_marker_cannot_be_checked",
+        "test_install_parses_its_selector_and_confirmation_flags",
+        "test_install_passes_the_step_and_the_real_tty_state",
+        "test_install_rejects_combining_harness_and_all",
+        "test_install_says_nothing_about_a_classifier_table",
+        "test_install_stops_at_the_hint_before_any_harness",
+        "test_install_with_an_unreadable_store_stops_before_touching_any_harness",
+        "test_install_without_a_selector_leaves_the_all_default",
+        "test_protocol_block_has_one_instruction_source",
+        "test_store_step_for_an_uninitialized_store_creates_global_only_when_applied",
+        "test_store_step_is_none_once_global_exists",
+    ]

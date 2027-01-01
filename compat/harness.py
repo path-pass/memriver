@@ -1,7 +1,7 @@
 """Drives the Python and the Rust memriver as processes and compares what they leave.
 
-Isolation: `run` is the only place a process is started. It builds the child's
-environment from scratch and refuses a home or a store outside the test's
+Isolation: `run` and `start` are the only places a process is started. Both build the
+child's environment from scratch and refuse a home or a store outside the test's
 temporary directory (`TMP_PATH`, set per test by conftest.py).
 
 Comparison: a `Case` runs each step on two copies of a store, one per
@@ -32,6 +32,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import IO
 
 from .differences import DIFFERENCES, MASKS
 
@@ -84,9 +85,10 @@ def _lands_inside(path: str | Path, cwd: Path, inside: Path) -> bool:
                for landing in (named, os.path.normpath(named)))
 
 
-def run(impl: list[str], args: list[str], *, home: Path, root: Path, cwd: Path,
-        stdin: str | bytes = "", extra_env: dict[str, str] | None = None) -> Completed:
-    """`impl + args` with a constructed environment: PATH, HOME, MEMRIVER_ROOT, extra_env."""
+def _environment(args: list[str], *, home: Path, root: Path, cwd: Path,
+                 extra_env: dict[str, str] | None) -> dict[str, str]:
+    """The environment of a child started with `args` in `cwd`: PATH, HOME, MEMRIVER_ROOT,
+    extra_env. Refuses a child that could reach a home or a store of someone else."""
     env = {"PATH": "/usr/bin:/bin", "HOME": str(home), "MEMRIVER_ROOT": str(root),
            **(extra_env or {})}
     assert TMP_PATH is not None, "no test is running"
@@ -136,10 +138,25 @@ def run(impl: list[str], args: list[str], *, home: Path, root: Path, cwd: Path,
     for store in stores:
         assert _lands_inside(store, cwd, inside), \
             f"--root {store} is outside the test's temporary directory"
+    return env
+
+
+def run(impl: list[str], args: list[str], *, home: Path, root: Path, cwd: Path,
+        stdin: str | bytes = "", extra_env: dict[str, str] | None = None) -> Completed:
+    """`impl + args` with the constructed environment, to its end."""
+    env = _environment(args, home=home, root=root, cwd=cwd, extra_env=extra_env)
     data = stdin if isinstance(stdin, bytes) else stdin.encode()
     done = subprocess.run([*impl, *args], input=data, capture_output=True,
                           env=env, cwd=cwd, check=False)
     return Completed(done.stdout, done.stderr, done.returncode)
+
+
+def start(impl: list[str], args: list[str], *, home: Path, root: Path, cwd: Path,
+          extra_env: dict[str, str] | None = None, stderr: IO[bytes]) -> subprocess.Popen:
+    """The same, left running, with pipes to its stdin and its stdout: a server."""
+    env = _environment(args, home=home, root=root, cwd=cwd, extra_env=extra_env)
+    return subprocess.Popen([*impl, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=stderr, env=env, cwd=cwd)
 
 
 def both(args: list[str], **where) -> tuple[Completed, Completed]:
@@ -373,6 +390,11 @@ def _history_ids(text: str, store: Snapshot) -> list[tuple[int, int, str]]:
     return found
 
 
+# How a tool's refusal names the one entry it was asked about.
+_REFUSED_ENTRY = (
+    (rf"^(?:no such entry|could not (?:read|update|delete) entry): ({ID})$", "memory"),
+    (rf"^entry ({ID}) changed since you read it, ", "memory"))
+
 # the marks an index line of a memory opens with (a tag's line names no memory)
 _MARKS = "(?:user|feedback|project|reference|rule)(?:, global(?:, rule)?)?"
 
@@ -450,6 +472,24 @@ OUTPUTS: dict[str, Output] = {
     "hook": Output(ids=((rf"^- \[{_MARKS}\] ({ID}): ", "memory"),),
                    locate=_hook_projects,
                    json_text=("hookSpecificOutput", "additionalContext")),
+    # What the tools of the MCP server answer, by the tool's name, as `mcp_client.shown`
+    # lays it out. An answer that is JSON stands on one line, and a quote inside one of its
+    # strings is escaped, so `"id":"` is always a key.
+    "memory_index": Output(ids=((rf"^- \[{_MARKS}\] ({ID}): ", "memory"),), locate=_hook_projects),
+    "memory_read": Output(ids=((_json("id", ID), "memory"), (_json("project_id", ID), "project"),
+                               *_REFUSED_ENTRY),
+                          times=(_json("created", TIMESTAMP), _json("updated", TIMESTAMP))),
+    "memory_search": Output(ids=((_json("id", ID), "memory"),)),
+    "memory_write": Output(ids=((_json("id", ID), "memory"), (_json("project_id", ID), "project"))),
+    "memory_update": Output(ids=((_json("id", ID), "memory"), *_REFUSED_ENTRY),
+                            times=(_json("updated", TIMESTAMP),)),
+    "memory_delete": Output(ids=((_json("deleted", ID), "memory"), *_REFUSED_ENTRY)),
+    "session_search": Output(
+        ids=((_json("project", ID), "project"),),
+        times=tuple(_json(name, TIMESTAMP) for name in (
+            "first_recorded", "last_active_at", "last_end_event_at", "summary_at", "at"))),
+    "session_confirm": Output(locate=_hook_projects),
+    "session_register": Output(locate=_hook_projects),
     # what the cases of test_dump_store.py print for a change they applied
     "change-json": Output(ids=((_json("id", ID), "memory"), (_json("project_id", ID), "project"),
                                (_json("change_id", ID), "change"))),

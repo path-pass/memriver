@@ -1678,55 +1678,55 @@ packages/memriver/tests/test_architecture.py::test_the_umbrella_uses_memriver_dr
 packages/memriver/tests/test_architecture.py::test_umbrella_never_imports_core_application_or_repository_internals ->
 packages/memriver/tests/test_architecture.py::test_umbrella_never_names_the_concrete_inspector ->
 packages/memriver/tests/test_cli.py::test_a_broken_settings_file_fails_each_settings_loading_hook_with_the_line -> rust:memriver::tests/hooks_events.rs::settings_error_is_exit_1_on_three_events_only + compat:test_hooks.py::test_a_settings_error_is_the_same_line_and_exit_1
-packages/memriver/tests/test_cli.py::test_a_broken_settings_file_gives_doctor_the_named_line_and_exit_two ->
-packages/memriver/tests/test_cli.py::test_a_broken_settings_file_stops_a_command_with_one_named_line ->
-packages/memriver/tests/test_cli.py::test_a_broken_settings_file_stops_install_before_any_change ->
-packages/memriver/tests/test_cli.py::test_a_cancelled_call_gets_no_response_and_the_connection_stays_usable ->
-packages/memriver/tests/test_cli.py::test_a_settings_path_that_is_a_directory_stops_serve ->
-packages/memriver/tests/test_cli.py::test_an_unusable_setting_stops_project_commands_with_the_named_line ->
-packages/memriver/tests/test_cli.py::test_bad_env_value_gives_doctor_the_named_line_and_exit_two ->
-packages/memriver/tests/test_cli.py::test_bad_env_value_reports_the_variable_in_one_line ->
-packages/memriver/tests/test_cli.py::test_configure_logging_replaces_a_preattached_null_handler ->
-packages/memriver/tests/test_cli.py::test_configure_logging_replaces_a_preattached_stdout_handler ->
-packages/memriver/tests/test_cli.py::test_configuring_the_memriver_loggers_twice_does_not_stack_handlers ->
-packages/memriver/tests/test_cli.py::test_delete_flag_matrix_is_a_usage_error ->
-packages/memriver/tests/test_cli.py::test_doctor_rejects_a_non_positive_stale_days_without_a_traceback ->
-packages/memriver/tests/test_cli.py::test_explicit_serve_starts_the_same_stdio_server ->
-packages/memriver/tests/test_cli.py::test_hook_harness_and_event_choices_match_the_literals ->
+packages/memriver/tests/test_cli.py::test_a_broken_settings_file_gives_doctor_the_named_line_and_exit_two -> n/a until phase 4: the doctor command is built and tested there
+packages/memriver/tests/test_cli.py::test_a_broken_settings_file_stops_a_command_with_one_named_line -> compat:test_human_cli.py::test_a_broken_settings_file_or_variable_stops_a_command_with_one_line + rust:memriver::tests/mcp_serve.rs::settings_error_at_start_is_exit_1_with_one_stderr_line
+packages/memriver/tests/test_cli.py::test_a_broken_settings_file_stops_install_before_any_change -> n/a until phase 4: the install command is built and tested there
+packages/memriver/tests/test_cli.py::test_a_cancelled_call_gets_no_response_and_the_connection_stays_usable -> rust:memriver::tests/mcp_stdio.rs::a_cancelled_call_gets_no_response_and_the_connection_stays_usable
+packages/memriver/tests/test_cli.py::test_a_settings_path_that_is_a_directory_stops_serve -> rust:memriver::tests/mcp_serve.rs::settings_error_at_start_is_exit_1_with_one_stderr_line
+packages/memriver/tests/test_cli.py::test_an_unusable_setting_stops_project_commands_with_the_named_line -> compat:test_human_cli.py::test_a_broken_settings_file_or_variable_stops_a_command_with_one_line
+packages/memriver/tests/test_cli.py::test_bad_env_value_gives_doctor_the_named_line_and_exit_two -> n/a until phase 4: the doctor command is built and tested there
+packages/memriver/tests/test_cli.py::test_bad_env_value_reports_the_variable_in_one_line -> rust:memriver::tests/mcp_serve.rs::settings_error_at_start_is_exit_1_with_one_stderr_line
+packages/memriver/tests/test_cli.py::test_configure_logging_replaces_a_preattached_null_handler -> n/a: the handlers of Python's logging; here stderr is written to directly
+packages/memriver/tests/test_cli.py::test_configure_logging_replaces_a_preattached_stdout_handler -> n/a: the handlers of Python's logging; here stderr is written to directly
+packages/memriver/tests/test_cli.py::test_configuring_the_memriver_loggers_twice_does_not_stack_handlers -> n/a: the handlers of Python's logging; here stderr is written to directly
+packages/memriver/tests/test_cli.py::test_delete_flag_matrix_is_a_usage_error -> rust:memriver::tests/cli_memory_commands.rs::delete_flag_matrix
+packages/memriver/tests/test_cli.py::test_doctor_rejects_a_non_positive_stale_days_without_a_traceback -> n/a until phase 4: the doctor command is built and tested there
+packages/memriver/tests/test_cli.py::test_explicit_serve_starts_the_same_stdio_server -> rust:memriver::tests/mcp_serve.rs::bare_memriver_and_root_first_mean_serve
+packages/memriver/tests/test_cli.py::test_hook_harness_and_event_choices_match_the_literals -> rust:memriver::tests/hooks_gather.rs::a_hook_command_line_that_does_not_parse_is_silent_and_exits_0
 packages/memriver/tests/test_cli.py::test_hook_subcommand_writes_only_hook_result_streams -> rust:memriver::tests/hooks_events.rs::session_start_envelope_is_pinned_and_both_harnesses_carry_the_same_text
 packages/memriver/tests/test_cli.py::test_hook_without_project_dir_keeps_the_payload_cwd_fallback_reachable -> rust:memriver::tests/hooks_events.rs::entry_dir_precedence
-packages/memriver/tests/test_cli.py::test_importing_the_cli_does_not_import_the_server_stack ->
-packages/memriver/tests/test_cli.py::test_install_harness_choices_match_the_installer ->
-packages/memriver/tests/test_cli.py::test_install_parses_its_selector_and_confirmation_flags ->
-packages/memriver/tests/test_cli.py::test_install_passes_the_step_and_the_real_tty_state ->
-packages/memriver/tests/test_cli.py::test_install_rejects_combining_harness_and_all ->
-packages/memriver/tests/test_cli.py::test_install_says_nothing_about_a_classifier_table ->
-packages/memriver/tests/test_cli.py::test_install_with_an_unreadable_store_stops_before_touching_any_harness ->
-packages/memriver/tests/test_cli.py::test_install_without_a_selector_leaves_the_all_default ->
-packages/memriver/tests/test_cli.py::test_legacy_and_explicit_serve_parse_to_the_same_handler ->
-packages/memriver/tests/test_cli.py::test_loader_warnings_go_to_stderr_even_behind_a_stdout_root_handler ->
-packages/memriver/tests/test_cli.py::test_memory_subcommands_parse ->
-packages/memriver/tests/test_cli.py::test_project_scope_defaults_to_working_directory ->
-packages/memriver/tests/test_cli.py::test_project_scope_follows_project_dir_not_cwd ->
-packages/memriver/tests/test_cli.py::test_project_subcommands_parse ->
-packages/memriver/tests/test_cli.py::test_project_without_a_subcommand_is_a_parser_error ->
-packages/memriver/tests/test_cli.py::test_running_a_hook_does_not_import_the_server_stack ->
-packages/memriver/tests/test_cli.py::test_search_help_says_the_query_is_keywords ->
-packages/memriver/tests/test_cli.py::test_serve_builds_the_configured_classifier ->
-packages/memriver/tests/test_cli.py::test_serve_hands_its_harness_to_the_server ->
-packages/memriver/tests/test_cli.py::test_serve_harness_names_the_registration ->
-packages/memriver/tests/test_cli.py::test_serve_help_documents_project_dir_default ->
-packages/memriver/tests/test_cli.py::test_serve_stops_on_an_invalid_classifier_table ->
-packages/memriver/tests/test_cli.py::test_serve_with_a_disabled_classifier_table_builds_no_classifier ->
-packages/memriver/tests/test_cli.py::test_serve_with_an_unknown_harness_is_a_usage_error ->
-packages/memriver/tests/test_cli.py::test_serve_without_a_table_builds_no_classifier ->
-packages/memriver/tests/test_cli.py::test_settings_file_in_root_is_honoured_end_to_end ->
-packages/memriver/tests/test_cli.py::test_store_step_for_an_uninitialized_store_creates_global_only_when_applied ->
-packages/memriver/tests/test_cli.py::test_store_step_is_none_once_global_exists ->
-packages/memriver/tests/test_cli.py::test_top_level_help_lists_the_serve_hook_and_install_commands ->
+packages/memriver/tests/test_cli.py::test_importing_the_cli_does_not_import_the_server_stack -> n/a: what a Python module imports at its start
+packages/memriver/tests/test_cli.py::test_install_harness_choices_match_the_installer -> rust:memriver::tests/cli_grammar.rs::a_value_outside_a_commands_choices_is_a_usage_error
+packages/memriver/tests/test_cli.py::test_install_parses_its_selector_and_confirmation_flags -> n/a until phase 4: the install command is built and tested there
+packages/memriver/tests/test_cli.py::test_install_passes_the_step_and_the_real_tty_state -> n/a until phase 4: the install command is built and tested there
+packages/memriver/tests/test_cli.py::test_install_rejects_combining_harness_and_all -> n/a until phase 4: the install command is built and tested there
+packages/memriver/tests/test_cli.py::test_install_says_nothing_about_a_classifier_table -> n/a until phase 4: the install command is built and tested there
+packages/memriver/tests/test_cli.py::test_install_with_an_unreadable_store_stops_before_touching_any_harness -> n/a until phase 4: the install command is built and tested there
+packages/memriver/tests/test_cli.py::test_install_without_a_selector_leaves_the_all_default -> n/a until phase 4: the install command is built and tested there
+packages/memriver/tests/test_cli.py::test_legacy_and_explicit_serve_parse_to_the_same_handler -> rust:memriver::tests/mcp_serve.rs::bare_memriver_and_root_first_mean_serve
+packages/memriver/tests/test_cli.py::test_loader_warnings_go_to_stderr_even_behind_a_stdout_root_handler -> n/a: the handlers of Python's logging; here stderr is written to directly
+packages/memriver/tests/test_cli.py::test_memory_subcommands_parse -> compat:test_human_cli.py::test_a_command_line_both_parsers_take_is_carried_out_alike
+packages/memriver/tests/test_cli.py::test_project_scope_defaults_to_working_directory -> rust:memriver::tests/mcp_serve.rs::bare_memriver_and_root_first_mean_serve
+packages/memriver/tests/test_cli.py::test_project_scope_follows_project_dir_not_cwd -> compat:test_mcp_reads.py::test_the_index_in_every_kind_of_directory
+packages/memriver/tests/test_cli.py::test_project_subcommands_parse -> compat:test_human_cli.py::test_a_command_line_both_parsers_take_is_carried_out_alike
+packages/memriver/tests/test_cli.py::test_project_without_a_subcommand_is_a_parser_error -> compat:test_human_cli.py::test_a_command_line_that_is_no_command_is_refused_before_anything_is_read
+packages/memriver/tests/test_cli.py::test_running_a_hook_does_not_import_the_server_stack -> n/a: what a Python module imports at its start
+packages/memriver/tests/test_cli.py::test_search_help_says_the_query_is_keywords -> rust:memriver::tests/cli_grammar.rs::help_goes_to_stdout_and_names_the_commands
+packages/memriver/tests/test_cli.py::test_serve_builds_the_configured_classifier -> rust:memriver::tests/mcp_serve.rs::enabled_classifier_refuses_every_agent_write_and_update_until_it_is_built
+packages/memriver/tests/test_cli.py::test_serve_hands_its_harness_to_the_server -> rust:memriver::tests/mcp_serve.rs::each_registration_gets_its_instructions_and_the_nine_tools + compat:test_mcp_writes.py::test_each_registration_is_named_in_what_it_wrote
+packages/memriver/tests/test_cli.py::test_serve_harness_names_the_registration -> rust:memriver::tests/mcp_serve.rs::each_registration_gets_its_instructions_and_the_nine_tools
+packages/memriver/tests/test_cli.py::test_serve_help_documents_project_dir_default -> rust:memriver::tests/cli_grammar.rs::help_goes_to_stdout_and_names_the_commands
+packages/memriver/tests/test_cli.py::test_serve_stops_on_an_invalid_classifier_table -> rust:memriver::tests/mcp_serve.rs::settings_error_at_start_is_exit_1_with_one_stderr_line
+packages/memriver/tests/test_cli.py::test_serve_with_a_disabled_classifier_table_builds_no_classifier -> rust:memriver::tests/mcp_serve.rs::disabled_or_absent_classifier_changes_nothing
+packages/memriver/tests/test_cli.py::test_serve_with_an_unknown_harness_is_a_usage_error -> rust:memriver::tests/cli_grammar.rs::a_value_outside_a_commands_choices_is_a_usage_error
+packages/memriver/tests/test_cli.py::test_serve_without_a_table_builds_no_classifier -> rust:memriver::tests/mcp_serve.rs::disabled_or_absent_classifier_changes_nothing
+packages/memriver/tests/test_cli.py::test_settings_file_in_root_is_honoured_end_to_end -> compat:test_mcp_writes.py::test_the_settings_of_the_store_rule_the_server
+packages/memriver/tests/test_cli.py::test_store_step_for_an_uninitialized_store_creates_global_only_when_applied -> n/a until phase 4: the install command is built and tested there
+packages/memriver/tests/test_cli.py::test_store_step_is_none_once_global_exists -> n/a until phase 4: the install command is built and tested there
+packages/memriver/tests/test_cli.py::test_top_level_help_lists_the_serve_hook_and_install_commands -> rust:memriver::tests/cli_grammar.rs::help_goes_to_stdout_and_names_the_commands
 packages/memriver/tests/test_cli.py::test_undecodable_stdin_never_fails_the_hook -> rust:memriver::tests/hooks_events.rs::invalid_json_on_session_start_writes_the_fixed_stderr_line_exit_0 + rust:memriver::tests/hooks_events.rs::other_events_are_silent_on_bad_input
-packages/memriver/tests/test_cli.py::test_version_flag_survives_the_legacy_store_options ->
-packages/memriver/tests/test_cli.py::test_view_subcommands_parse ->
+packages/memriver/tests/test_cli.py::test_version_flag_survives_the_legacy_store_options -> rust:memriver::tests/cli_grammar.rs::the_version_is_printed_alone_and_survives_the_legacy_store_options
+packages/memriver/tests/test_cli.py::test_view_subcommands_parse -> compat:test_human_cli.py::test_a_command_line_both_parsers_take_is_carried_out_alike
 packages/memriver/tests/test_doctor.py::test_a_change_a_hard_delete_cut_is_listed_as_incomplete_but_not_a_finding ->
 packages/memriver/tests/test_doctor.py::test_a_change_with_an_undecodable_id_is_an_invalid_row_not_a_crash ->
 packages/memriver/tests/test_doctor.py::test_a_pre_release_store_is_degraded_and_says_it_is_not_initialized ->
@@ -1766,24 +1766,24 @@ packages/memriver/tests/test_doctor.py::test_no_policy_hits_leave_the_output_and
 packages/memriver/tests/test_doctor.py::test_policy_hits_are_listed_by_version_and_rule_and_make_exit_one ->
 packages/memriver/tests/test_doctor.py::test_policy_hits_in_json ->
 packages/memriver/tests/test_doctor.py::test_visible_neutralises_every_invisible_character_class ->
-packages/memriver/tests/test_error_mapping.py::test_a_chatty_backend_cannot_reach_the_client ->
-packages/memriver/tests/test_error_mapping.py::test_a_named_error_never_logs ->
-packages/memriver/tests/test_error_mapping.py::test_a_session_whose_project_is_gone_never_points_at_its_directory ->
-packages/memriver/tests/test_error_mapping.py::test_a_session_without_a_project_asks_for_init_in_its_working_directory ->
-packages/memriver/tests/test_error_mapping.py::test_a_value_error_is_named_only_on_the_write_path ->
-packages/memriver/tests/test_error_mapping.py::test_a_version_conflict_names_the_entry_and_the_recovery ->
-packages/memriver/tests/test_error_mapping.py::test_an_id_that_is_not_an_id_is_never_echoed ->
-packages/memriver/tests/test_error_mapping.py::test_an_unnamed_error_logs_only_the_operation_and_its_type ->
-packages/memriver/tests/test_error_mapping.py::test_every_mutation_of_a_global_entry_reports_the_same_refusal ->
-packages/memriver/tests/test_error_mapping.py::test_list_operations_have_one_answer_for_any_error ->
-packages/memriver/tests/test_error_mapping.py::test_memory_index_and_search_report_the_same_failure_as_a_tool_error ->
-packages/memriver/tests/test_error_mapping.py::test_not_found_is_one_answer_for_every_single_memory_operation ->
-packages/memriver/tests/test_error_mapping.py::test_single_memory_errors_over_another_backend_answer_identically ->
-packages/memriver/tests/test_error_mapping.py::test_storage_failure_is_per_operation_and_never_leaks_its_cause ->
-packages/memriver/tests/test_error_mapping.py::test_update_forwards_the_content_policy_refusal ->
-packages/memriver/tests/test_error_mapping.py::test_write_mapping ->
-packages/memriver/tests/test_error_mapping.py::test_write_over_another_backend_answers_identically ->
-packages/memriver/tests/test_error_mapping.py::test_write_without_a_project_states_the_project_context_not_a_path ->
+packages/memriver/tests/test_error_mapping.py::test_a_chatty_backend_cannot_reach_the_client -> n/a: an error that carries a text of the backend; here a storage failure holds none
+packages/memriver/tests/test_error_mapping.py::test_a_named_error_never_logs -> rust:memriver::mcp::error_map::tests::only_what_nobody_expects_leaves_a_line_and_the_line_is_the_kind
+packages/memriver/tests/test_error_mapping.py::test_a_session_whose_project_is_gone_never_points_at_its_directory -> rust:memriver::mcp::error_map::tests::a_write_without_a_project_says_what_the_user_can_do + compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
+packages/memriver/tests/test_error_mapping.py::test_a_session_without_a_project_asks_for_init_in_its_working_directory -> rust:memriver::mcp::error_map::tests::a_write_without_a_project_says_what_the_user_can_do + compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
+packages/memriver/tests/test_error_mapping.py::test_a_value_error_is_named_only_on_the_write_path -> rust:memriver::mcp::error_map::tests::a_value_error_is_its_own_text_on_write_and_generic_with_a_line_on_update
+packages/memriver/tests/test_error_mapping.py::test_a_version_conflict_names_the_entry_and_the_recovery -> rust:memriver::mcp::error_map::tests::a_version_conflict_says_how_to_go_on + compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
+packages/memriver/tests/test_error_mapping.py::test_an_id_that_is_not_an_id_is_never_echoed -> rust:memriver::mcp::error_map::tests::what_is_no_id_is_never_repeated
+packages/memriver/tests/test_error_mapping.py::test_an_unnamed_error_logs_only_the_operation_and_its_type -> rust:memriver::mcp::error_map::tests::only_what_nobody_expects_leaves_a_line_and_the_line_is_the_kind + rust:memriver::mcp::tools::tests::a_panic_and_an_unexpected_failure_are_one_line_each
+packages/memriver/tests/test_error_mapping.py::test_every_mutation_of_a_global_entry_reports_the_same_refusal -> rust:memriver::mcp::error_map::tests::a_global_entry_is_read_only_whatever_was_tried + compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_error_mapping.py::test_list_operations_have_one_answer_for_any_error -> rust:memriver::mcp::error_map::tests::the_index_and_the_searches_have_one_answer_for_any_other_error
+packages/memriver/tests/test_error_mapping.py::test_memory_index_and_search_report_the_same_failure_as_a_tool_error -> compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
+packages/memriver/tests/test_error_mapping.py::test_not_found_is_one_answer_for_every_single_memory_operation -> rust:memriver::mcp::error_map::tests::an_entry_is_named_by_the_id_that_was_asked_for + compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_error_mapping.py::test_single_memory_errors_over_another_backend_answer_identically -> rust:memriver::mcp::error_map::tests::an_entry_is_named_by_the_id_that_was_asked_for
+packages/memriver/tests/test_error_mapping.py::test_storage_failure_is_per_operation_and_never_leaks_its_cause -> rust:memriver::mcp::error_map::tests::an_entry_is_named_by_the_id_that_was_asked_for + compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
+packages/memriver/tests/test_error_mapping.py::test_update_forwards_the_content_policy_refusal -> rust:memriver::mcp::error_map::tests::the_content_policy_speaks_for_itself + compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_error_mapping.py::test_write_mapping -> rust:memriver::mcp::error_map::tests::a_write_says_nothing_more_about_any_other_error + rust:memriver::mcp::error_map::tests::a_write_without_a_project_says_what_the_user_can_do
+packages/memriver/tests/test_error_mapping.py::test_write_over_another_backend_answers_identically -> rust:memriver::mcp::error_map::tests::a_write_says_nothing_more_about_any_other_error
+packages/memriver/tests/test_error_mapping.py::test_write_without_a_project_states_the_project_context_not_a_path -> rust:memriver::mcp::error_map::tests::a_write_without_a_project_says_what_the_user_can_do + compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
 packages/memriver/tests/test_hooks.py::test_a_codex_fork_registers_a_new_row_at_its_own_entry -> rust:memriver::tests/hooks_events.rs::a_startup_registers_the_session_at_its_entry_and_a_fork_gets_its_own_row
 packages/memriver/tests/test_hooks.py::test_a_codex_sub_agent_prompt_is_neither_recorded_nor_counted -> rust:memriver::tests/hooks_events.rs::codex_subagent_prompt_is_ignored + compat:test_hooks.py::test_prompts_moves_stops_and_ends
 packages/memriver/tests/test_hooks.py::test_a_decoder_failure_that_is_not_a_json_error_is_still_invalid_input -> rust:memriver::tests/hooks_events.rs::invalid_json_on_session_start_writes_the_fixed_stderr_line_exit_0 + rust:memriver::tests/hooks_events.rs::json_python_reads_and_this_version_does_not_is_invalid_input_and_writes_nothing
@@ -1823,8 +1823,8 @@ packages/memriver/tests/test_hooks.py::test_empty_store_still_shows_the_header -
 packages/memriver/tests/test_hooks.py::test_every_non_compact_source_uses_the_normal_anchor -> rust:memriver::tests/hooks_events.rs::every_non_compact_source_uses_the_normal_anchor_and_compact_the_rescue_suffix
 packages/memriver/tests/test_hooks.py::test_fallback_cwd_is_used_when_the_payload_has_no_string_cwd -> rust:memriver::tests/hooks_events.rs::entry_dir_precedence
 packages/memriver/tests/test_hooks.py::test_header_survives_truncation -> rust:memriver::hooks::compose::tests::kept_may_be_zero + rust:memriver::hooks::compose::tests::only_body_lines_drop_and_the_count_merges_with_cores_line
-packages/memriver/tests/test_hooks.py::test_hook_and_memory_index_render_the_same_project_identically -> n/a until phase 3: it compares the hook with the MCP server's memory_index
-packages/memriver/tests/test_hooks.py::test_hook_and_server_cannot_name_different_projects -> n/a until phase 3: it starts the MCP server after the hooks
+packages/memriver/tests/test_hooks.py::test_hook_and_memory_index_render_the_same_project_identically -> compat:test_mcp_sessions.py::test_the_hook_and_the_server_name_one_project
+packages/memriver/tests/test_hooks.py::test_hook_and_server_cannot_name_different_projects -> compat:test_mcp_sessions.py::test_the_hook_and_the_server_name_one_project
 packages/memriver/tests/test_hooks.py::test_move_notice_long_fields_fit_budget -> rust:memriver::hooks::tests::move_notice_long_fields_fit_budget
 packages/memriver/tests/test_hooks.py::test_non_ascii_index_is_not_escaped -> rust:memriver::tests/hooks_events.rs::non_ascii_index_text_is_not_escaped + rust:memriver::hooks::tests::emit_spaces_items_as_python_and_keeps_text_outside_ascii
 packages/memriver/tests/test_hooks.py::test_partial_corruption_shows_the_healthy_entries -> rust:memriver::tests/hooks_events.rs::rows_the_index_cannot_read_are_left_out_and_the_rest_shown
@@ -1896,7 +1896,7 @@ packages/memriver/tests/test_memory_commands.py::test_undo_declined_changes_noth
 packages/memriver/tests/test_memory_commands.py::test_undo_of_a_change_a_hard_delete_cut_is_refused -> rust:memriver::tests/cli_memory_commands.rs::undo_of_a_change_a_hard_delete_cut_is_refused
 packages/memriver/tests/test_memory_commands.py::test_undo_refusals_print_their_reason -> rust:memriver::tests/cli_memory_commands.rs::undo_refusals_print_their_reason
 packages/memriver/tests/test_memory_commands.py::test_undo_shows_the_change_and_its_inverse_then_round_trips -> rust:memriver::tests/cli_memory_commands.rs::undo_shows_the_change_and_its_inverse_then_round_trips
-packages/memriver/tests/test_project_commands.py::test_a_server_built_before_bind_keeps_its_identity -> n/a until phase 3: a test of the MCP server, not of a project command: a server that is running keeps the project it started with, which the server's own tests show
+packages/memriver/tests/test_project_commands.py::test_a_server_built_before_bind_keeps_its_identity -> rust:memriver::tests/mcp_serve.rs::a_directory_server_keeps_the_project_it_started_with
 packages/memriver/tests/test_project_commands.py::test_a_store_link_redirected_during_the_prompt_is_refused -> rust:memriver::tests/cli_project_commands.rs::a_store_link_redirected_during_the_prompt_is_refused
 packages/memriver/tests/test_project_commands.py::test_adopt_applies_the_same_target_checks -> rust:memriver::tests/cli_project_commands.rs::adopt_applies_the_same_target_checks
 packages/memriver/tests/test_project_commands.py::test_adopt_binds_an_existing_project_and_is_idempotent -> rust:memriver::tests/cli_project_commands.rs::adopt_binds_an_existing_project_and_is_idempotent
@@ -1940,99 +1940,99 @@ packages/memriver/tests/test_project_context.py::test_find_git_root_climbs_past_
 packages/memriver/tests/test_project_context.py::test_find_git_root_is_kept_for_installers -> n/a until phase 4: the finder places a harness's instruction file; it is built with the install commands and tested there
 packages/memriver/tests/test_project_context.py::test_find_git_root_raises_when_a_marker_cannot_be_checked -> n/a until phase 4: the finder places a harness's instruction file; it is built with the install commands and tested there
 packages/memriver/tests/test_project_context.py::test_visible_replaces_controls_one_for_one_and_keeps_ordinary_spaces -> rust:memriver::cli::views::tests::visible_replaces_controls_one_for_one_and_keeps_ordinary_spaces
-packages/memriver/tests/test_protocol_text.py::test_a_pending_notice_without_a_candidate_never_offers_confirmation ->
-packages/memriver/tests/test_protocol_text.py::test_compact_prefix_is_the_spec_copy ->
-packages/memriver/tests/test_protocol_text.py::test_compact_rescue_suffix_is_the_spec_copy ->
-packages/memriver/tests/test_protocol_text.py::test_full_compact_payload_matches_spec_section_4_1 ->
-packages/memriver/tests/test_protocol_text.py::test_full_session_start_payload_matches_spec_section_4_1 ->
-packages/memriver/tests/test_protocol_text.py::test_index_delimiters_are_the_spec_copy ->
-packages/memriver/tests/test_protocol_text.py::test_instructions_and_protocol_block_carry_the_project_scoped_write_rules ->
-packages/memriver/tests/test_protocol_text.py::test_mcp_server_instructions_are_the_same_object ->
-packages/memriver/tests/test_protocol_text.py::test_move_notice_to_a_project_is_the_spec_copy ->
-packages/memriver/tests/test_protocol_text.py::test_move_notice_to_no_project_is_the_spec_copy ->
-packages/memriver/tests/test_protocol_text.py::test_move_notice_while_pending_is_the_spec_copy ->
-packages/memriver/tests/test_protocol_text.py::test_move_sources_are_the_spec_copy ->
-packages/memriver/tests/test_protocol_text.py::test_pending_notice_is_the_spec_copy ->
-packages/memriver/tests/test_protocol_text.py::test_protocol_block_has_one_instruction_source ->
-packages/memriver/tests/test_protocol_text.py::test_session_instructions_are_the_spec_copy ->
-packages/memriver/tests/test_protocol_text.py::test_session_start_prefix_is_the_spec_copy ->
-packages/memriver/tests/test_protocol_text.py::test_stop_nudge_is_the_spec_copy ->
-packages/memriver/tests/test_protocol_text.py::test_untrusted_data_notice_is_the_spec_copy ->
-packages/memriver/tests/test_server.py::test_a_changed_candidate_is_refused_and_the_row_stays_pending ->
-packages/memriver/tests/test_server.py::test_a_claude_code_call_id_still_routes_when_meta_arrives_as_a_plain_dict ->
-packages/memriver/tests/test_server.py::test_a_codex_call_still_routes_when_meta_arrives_as_a_plain_dict ->
-packages/memriver/tests/test_server.py::test_a_codex_call_without_a_valid_session_id_is_unidentified ->
-packages/memriver/tests/test_server.py::test_a_codex_server_ignores_a_claude_code_call_id ->
-packages/memriver/tests/test_server.py::test_a_damaged_row_is_reported_as_damage_per_operation ->
-packages/memriver/tests/test_server.py::test_a_deleted_memory_is_indistinguishable_from_an_absent_one ->
-packages/memriver/tests/test_server.py::test_a_foreign_id_and_an_unknown_id_answer_identically ->
-packages/memriver/tests/test_server.py::test_a_lone_surrogate_id_is_reported_as_no_such_entry ->
-packages/memriver/tests/test_server.py::test_a_lone_surrogate_on_write_is_a_fixed_failure_not_a_codec_message ->
-packages/memriver/tests/test_server.py::test_a_mapped_claude_code_call_answers_for_the_session_that_made_it ->
-packages/memriver/tests/test_server.py::test_a_meta_value_of_the_wrong_shape_is_read_as_absent ->
-packages/memriver/tests/test_server.py::test_a_pending_session_reads_global_only_until_the_user_confirms ->
-packages/memriver/tests/test_server.py::test_a_pending_session_without_a_candidate_is_pointed_at_session_register ->
-packages/memriver/tests/test_server.py::test_a_project_deleted_after_start_answers_the_missing_text ->
-packages/memriver/tests/test_server.py::test_a_session_answers_for_its_project_wherever_the_server_starts ->
-packages/memriver/tests/test_server.py::test_a_session_without_a_usable_project_never_falls_back_to_the_server_directory ->
-packages/memriver/tests/test_server.py::test_a_store_failure_in_the_session_tools_is_a_fixed_message ->
-packages/memriver/tests/test_server.py::test_a_write_the_classifier_blocks_is_refused_in_its_words ->
-packages/memriver/tests/test_server.py::test_an_empty_index_still_has_its_header ->
-packages/memriver/tests/test_server.py::test_an_expected_refusal_logs_at_debug_not_error ->
-packages/memriver/tests/test_server.py::test_an_invalid_id_is_never_echoed_back ->
-packages/memriver/tests/test_server.py::test_an_undecided_classifier_refuses_an_update_but_never_a_delete ->
-packages/memriver/tests/test_server.py::test_an_unexpected_failure_logs_at_error_and_memriver_still_warns ->
-packages/memriver/tests/test_server.py::test_an_unknown_schema_still_starts_the_server_and_writes_nothing ->
-packages/memriver/tests/test_server.py::test_candidate_moved_refusal_text ->
-packages/memriver/tests/test_server.py::test_claude_code_follows_a_clear_through_real_hooks_end_to_end ->
-packages/memriver/tests/test_server.py::test_claude_code_reads_its_session_id_per_call ->
-packages/memriver/tests/test_server.py::test_codex_root_sub_agent_and_resume_route_to_one_row_and_a_fork_is_its_own ->
-packages/memriver/tests/test_server.py::test_concurrent_calls_each_answer_for_their_own_session ->
-packages/memriver/tests/test_server.py::test_delete ->
-packages/memriver/tests/test_server.py::test_directory_mode_answers_for_its_start_directory ->
-packages/memriver/tests/test_server.py::test_env_fallback_never_gets_cwd ->
-packages/memriver/tests/test_server.py::test_explicit_root_wins_over_the_settings_root ->
-packages/memriver/tests/test_server.py::test_failures_are_mcp_tool_errors_successes_are_not ->
-packages/memriver/tests/test_server.py::test_global_memories_cannot_be_changed_from_any_session ->
-packages/memriver/tests/test_server.py::test_hooks_and_server_share_the_save_watermark_end_to_end ->
-packages/memriver/tests/test_server.py::test_index_lists_rules_and_tags_and_a_tag_expands ->
-packages/memriver/tests/test_server.py::test_index_shows_the_header_then_unjudged_global_then_project_entries ->
-packages/memriver/tests/test_server.py::test_level_and_tags_never_reach_an_agent_and_survive_its_update ->
-packages/memriver/tests/test_server.py::test_mcp_writes_are_changed_by_mcp_via_the_harness_and_reads_name_it ->
-packages/memriver/tests/test_server.py::test_memory_search_takes_keywords_project_then_global_in_one_budget ->
-packages/memriver/tests/test_server.py::test_memory_write_does_not_block_the_event_loop ->
-packages/memriver/tests/test_server.py::test_memory_write_says_an_interrupted_write_may_have_been_saved ->
-packages/memriver/tests/test_server.py::test_meta_as_dict_reads_any_shape_without_raising ->
-packages/memriver/tests/test_server.py::test_no_protocol_field_or_fixed_copy_reveals_deletion_state ->
-packages/memriver/tests/test_server.py::test_no_tool_offers_a_management_operation_or_parameter ->
-packages/memriver/tests/test_server.py::test_no_tool_offers_a_scope_or_name_argument ->
-packages/memriver/tests/test_server.py::test_no_tool_reaches_the_management_paths ->
-packages/memriver/tests/test_server.py::test_no_tool_takes_a_harness_or_project_argument ->
-packages/memriver/tests/test_server.py::test_nul_bytes_do_not_escape_as_an_unhandled_exception ->
-packages/memriver/tests/test_server.py::test_route_reads_call_record_once ->
-packages/memriver/tests/test_server.py::test_search_default_limit_is_one_total_budget ->
-packages/memriver/tests/test_server.py::test_search_is_two_single_project_searches_project_first ->
-packages/memriver/tests/test_server.py::test_search_limit_caps_the_whole_answer_project_first ->
-packages/memriver/tests/test_server.py::test_search_limit_stays_a_plain_integer_in_the_tool_schema ->
-packages/memriver/tests/test_server.py::test_session_mode_appends_the_session_instructions ->
-packages/memriver/tests/test_server.py::test_session_register_binds_the_project_inited_where_the_session_started ->
-packages/memriver/tests/test_server.py::test_session_register_codex_entry_only ->
-packages/memriver/tests/test_server.py::test_session_register_docstring_is_pinned ->
-packages/memriver/tests/test_server.py::test_session_register_uses_call_cwd ->
-packages/memriver/tests/test_server.py::test_session_search_is_limited_to_the_callers_project ->
-packages/memriver/tests/test_server.py::test_session_search_marks_prompt_text_as_untrusted_data ->
-packages/memriver/tests/test_server.py::test_settings_tune_the_body_index_and_search_budgets ->
-packages/memriver/tests/test_server.py::test_stored_user_text_about_deletion_is_returned_verbatim ->
-packages/memriver/tests/test_server.py::test_the_index_tool_describes_its_first_line_in_the_agents_terms ->
-packages/memriver/tests/test_server.py::test_the_migration_skill_only_names_memory_write_arguments_that_exist ->
-packages/memriver/tests/test_server.py::test_the_search_tools_say_they_take_keywords ->
-packages/memriver/tests/test_server.py::test_the_tool_list_is_the_nine_tools_and_no_dream ->
-packages/memriver/tests/test_server.py::test_update_and_delete_need_the_version_memory_read_returned ->
-packages/memriver/tests/test_server.py::test_update_description_with_secret_material_is_refused ->
-packages/memriver/tests/test_server.py::test_update_rewrites_in_place_and_description_none_keeps_empty_clears ->
-packages/memriver/tests/test_server.py::test_write_rejections_never_echo_the_value ->
-packages/memriver/tests/test_server.py::test_write_then_read_returns_the_eleven_agent_fields ->
-packages/memriver/tests/test_server.py::test_write_without_a_project_is_refused_with_the_state_text ->
+packages/memriver/tests/test_protocol_text.py::test_a_pending_notice_without_a_candidate_never_offers_confirmation -> compat:test_hooks.py::test_session_start_over_every_kind_of_entry_and_input + rust:memriver::tests/hooks_events.rs::a_pending_notice_without_a_candidate_says_so_and_offers_no_confirmation
+packages/memriver/tests/test_protocol_text.py::test_compact_prefix_is_the_spec_copy -> compat:test_hooks.py::test_session_start_over_every_kind_of_entry_and_input
+packages/memriver/tests/test_protocol_text.py::test_compact_rescue_suffix_is_the_spec_copy -> compat:test_hooks.py::test_session_start_over_every_kind_of_entry_and_input
+packages/memriver/tests/test_protocol_text.py::test_full_compact_payload_matches_spec_section_4_1 -> compat:test_hooks.py::test_session_start_over_every_kind_of_entry_and_input + rust:memriver::tests/hooks_events.rs::every_non_compact_source_uses_the_normal_anchor_and_compact_the_rescue_suffix
+packages/memriver/tests/test_protocol_text.py::test_full_session_start_payload_matches_spec_section_4_1 -> compat:test_hooks.py::test_session_start_over_every_kind_of_entry_and_input + rust:memriver::tests/hooks_events.rs::session_start_envelope_is_pinned_and_both_harnesses_carry_the_same_text
+packages/memriver/tests/test_protocol_text.py::test_index_delimiters_are_the_spec_copy -> compat:test_hooks.py::test_session_start_over_every_kind_of_entry_and_input
+packages/memriver/tests/test_protocol_text.py::test_instructions_and_protocol_block_carry_the_project_scoped_write_rules -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision
+packages/memriver/tests/test_protocol_text.py::test_mcp_server_instructions_are_the_same_object -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision + rust:memriver::tests/mcp_serve.rs::each_registration_gets_its_instructions_and_the_nine_tools
+packages/memriver/tests/test_protocol_text.py::test_move_notice_to_a_project_is_the_spec_copy -> compat:test_hooks.py::test_prompts_moves_stops_and_ends + rust:memriver::tests/hooks_events.rs::move_notice_leads_the_reinjected_index
+packages/memriver/tests/test_protocol_text.py::test_move_notice_to_no_project_is_the_spec_copy -> compat:test_hooks.py::test_prompts_moves_stops_and_ends + rust:memriver::tests/hooks_events.rs::a_cd_to_an_unregistered_directory_injects_the_none_notice
+packages/memriver/tests/test_protocol_text.py::test_move_notice_while_pending_is_the_spec_copy -> compat:test_hooks.py::test_prompts_moves_stops_and_ends + rust:memriver::tests/hooks_events.rs::a_cd_of_a_pending_session_claims_no_access
+packages/memriver/tests/test_protocol_text.py::test_move_sources_are_the_spec_copy -> compat:test_hooks.py::test_prompts_moves_stops_and_ends
+packages/memriver/tests/test_protocol_text.py::test_pending_notice_is_the_spec_copy -> compat:test_hooks.py::test_session_start_over_every_kind_of_entry_and_input
+packages/memriver/tests/test_protocol_text.py::test_protocol_block_has_one_instruction_source -> n/a until phase 4: the block is written into a project's files by the install commands and compared there
+packages/memriver/tests/test_protocol_text.py::test_session_instructions_are_the_spec_copy -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision
+packages/memriver/tests/test_protocol_text.py::test_session_start_prefix_is_the_spec_copy -> compat:test_hooks.py::test_session_start_over_every_kind_of_entry_and_input
+packages/memriver/tests/test_protocol_text.py::test_stop_nudge_is_the_spec_copy -> compat:test_hooks.py::test_prompts_moves_stops_and_ends + compat:test_mcp_sessions.py::test_claude_code_is_routed_by_the_recorded_call
+packages/memriver/tests/test_protocol_text.py::test_untrusted_data_notice_is_the_spec_copy -> compat:test_hooks.py::test_session_start_over_every_kind_of_entry_and_input + rust:memriver::mcp::tools::tests::session_search_ends_with_the_untrusted_data_notice
+packages/memriver/tests/test_server.py::test_a_changed_candidate_is_refused_and_the_row_stays_pending -> compat:test_mcp_sessions.py::test_what_a_session_is_told_when_its_project_went_away + compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
+packages/memriver/tests/test_server.py::test_a_claude_code_call_id_still_routes_when_meta_arrives_as_a_plain_dict -> n/a: the shape in which a version of Python's library hands over the call's metadata; here it is always one map
+packages/memriver/tests/test_server.py::test_a_codex_call_still_routes_when_meta_arrives_as_a_plain_dict -> n/a: the shape in which a version of Python's library hands over the call's metadata; here it is always one map
+packages/memriver/tests/test_server.py::test_a_codex_call_without_a_valid_session_id_is_unidentified -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call + rust:memriver::mcp::tools::tests::codex_key_needs_an_object_not_a_string
+packages/memriver/tests/test_server.py::test_a_codex_server_ignores_a_claude_code_call_id -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call
+packages/memriver/tests/test_server.py::test_a_damaged_row_is_reported_as_damage_per_operation -> compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
+packages/memriver/tests/test_server.py::test_a_deleted_memory_is_indistinguishable_from_an_absent_one -> compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_server.py::test_a_foreign_id_and_an_unknown_id_answer_identically -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call
+packages/memriver/tests/test_server.py::test_a_lone_surrogate_id_is_reported_as_no_such_entry -> rust:memriver::tests/mcp_stdio.rs::every_kind_of_raw_line_has_its_answer_and_the_next_ping_too
+packages/memriver/tests/test_server.py::test_a_lone_surrogate_on_write_is_a_fixed_failure_not_a_codec_message -> rust:memriver::tests/mcp_stdio.rs::every_kind_of_raw_line_has_its_answer_and_the_next_ping_too
+packages/memriver/tests/test_server.py::test_a_mapped_claude_code_call_answers_for_the_session_that_made_it -> compat:test_mcp_sessions.py::test_claude_code_is_routed_by_the_recorded_call
+packages/memriver/tests/test_server.py::test_a_meta_value_of_the_wrong_shape_is_read_as_absent -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call + compat:test_mcp_sessions.py::test_claude_code_is_routed_by_the_recorded_call
+packages/memriver/tests/test_server.py::test_a_pending_session_reads_global_only_until_the_user_confirms -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call
+packages/memriver/tests/test_server.py::test_a_pending_session_without_a_candidate_is_pointed_at_session_register -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call
+packages/memriver/tests/test_server.py::test_a_project_deleted_after_start_answers_the_missing_text -> compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
+packages/memriver/tests/test_server.py::test_a_session_answers_for_its_project_wherever_the_server_starts -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call
+packages/memriver/tests/test_server.py::test_a_session_without_a_usable_project_never_falls_back_to_the_server_directory -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call + compat:test_mcp_sessions.py::test_what_a_session_is_told_when_its_project_went_away
+packages/memriver/tests/test_server.py::test_a_store_failure_in_the_session_tools_is_a_fixed_message -> compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both + rust:memriver::mcp::error_map::tests::only_what_nobody_expects_leaves_a_line_and_the_line_is_the_kind
+packages/memriver/tests/test_server.py::test_a_write_the_classifier_blocks_is_refused_in_its_words -> rust:memriver-core::tests/agent_path.rs::classifier_runs_before_the_transaction_and_blocks + rust:memriver::mcp::error_map::tests::the_content_policy_speaks_for_itself
+packages/memriver/tests/test_server.py::test_an_empty_index_still_has_its_header -> compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
+packages/memriver/tests/test_server.py::test_an_expected_refusal_logs_at_debug_not_error -> rust:memriver::mcp::error_map::tests::only_what_nobody_expects_leaves_a_line_and_the_line_is_the_kind
+packages/memriver/tests/test_server.py::test_an_invalid_id_is_never_echoed_back -> compat:test_mcp_reads.py::test_what_one_directory_reads + rust:memriver::mcp::error_map::tests::what_is_no_id_is_never_repeated
+packages/memriver/tests/test_server.py::test_an_undecided_classifier_refuses_an_update_but_never_a_delete -> rust:memriver::tests/mcp_serve.rs::enabled_classifier_refuses_every_agent_write_and_update_until_it_is_built + rust:memriver-core::tests/agent_path.rs::a_classifier_that_cannot_decide_refuses_and_its_labels_are_never_echoed
+packages/memriver/tests/test_server.py::test_an_unexpected_failure_logs_at_error_and_memriver_still_warns -> rust:memriver::mcp::tools::tests::a_panic_and_an_unexpected_failure_are_one_line_each
+packages/memriver/tests/test_server.py::test_an_unknown_schema_still_starts_the_server_and_writes_nothing -> compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
+packages/memriver/tests/test_server.py::test_candidate_moved_refusal_text -> rust:memriver::mcp::error_map::tests::a_session_that_may_not_use_a_project_is_told_why
+packages/memriver/tests/test_server.py::test_claude_code_follows_a_clear_through_real_hooks_end_to_end -> compat:test_mcp_sessions.py::test_claude_code_is_routed_by_the_recorded_call
+packages/memriver/tests/test_server.py::test_claude_code_reads_its_session_id_per_call -> compat:test_mcp_sessions.py::test_claude_code_is_routed_by_the_recorded_call + rust:memriver::mcp::tools::tests::claude_key_from_call_record_then_env
+packages/memriver/tests/test_server.py::test_codex_root_sub_agent_and_resume_route_to_one_row_and_a_fork_is_its_own -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call
+packages/memriver/tests/test_server.py::test_concurrent_calls_each_answer_for_their_own_session -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call
+packages/memriver/tests/test_server.py::test_delete -> compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_server.py::test_directory_mode_answers_for_its_start_directory -> rust:memriver::tests/mcp_serve.rs::a_directory_server_keeps_the_project_it_started_with
+packages/memriver/tests/test_server.py::test_env_fallback_never_gets_cwd -> rust:memriver::mcp::tools::tests::claude_key_from_call_record_then_env
+packages/memriver/tests/test_server.py::test_explicit_root_wins_over_the_settings_root -> rust:memriver::tests/mcp_serve.rs::bare_memriver_and_root_first_mean_serve
+packages/memriver/tests/test_server.py::test_failures_are_mcp_tool_errors_successes_are_not -> compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_server.py::test_global_memories_cannot_be_changed_from_any_session -> compat:test_mcp_writes.py::test_the_writes_of_one_directory + rust:memriver::mcp::error_map::tests::a_global_entry_is_read_only_whatever_was_tried
+packages/memriver/tests/test_server.py::test_hooks_and_server_share_the_save_watermark_end_to_end -> compat:test_mcp_sessions.py::test_claude_code_is_routed_by_the_recorded_call
+packages/memriver/tests/test_server.py::test_index_lists_rules_and_tags_and_a_tag_expands -> compat:test_mcp_reads.py::test_what_one_directory_reads
+packages/memriver/tests/test_server.py::test_index_shows_the_header_then_unjudged_global_then_project_entries -> compat:test_mcp_reads.py::test_what_one_directory_reads
+packages/memriver/tests/test_server.py::test_level_and_tags_never_reach_an_agent_and_survive_its_update -> compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_server.py::test_mcp_writes_are_changed_by_mcp_via_the_harness_and_reads_name_it -> compat:test_mcp_writes.py::test_the_writes_of_one_directory + compat:test_mcp_writes.py::test_each_registration_is_named_in_what_it_wrote
+packages/memriver/tests/test_server.py::test_memory_search_takes_keywords_project_then_global_in_one_budget -> compat:test_mcp_reads.py::test_what_one_directory_reads
+packages/memriver/tests/test_server.py::test_memory_write_does_not_block_the_event_loop -> rust:memriver::mcp::server::tests::forty_bodies_at_once_and_a_ping_is_answered_meanwhile
+packages/memriver/tests/test_server.py::test_memory_write_says_an_interrupted_write_may_have_been_saved -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision
+packages/memriver/tests/test_server.py::test_meta_as_dict_reads_any_shape_without_raising -> n/a: the shapes in which Python's library hands over the call's metadata; here it is always one map
+packages/memriver/tests/test_server.py::test_no_protocol_field_or_fixed_copy_reveals_deletion_state -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision + compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
+packages/memriver/tests/test_server.py::test_no_tool_offers_a_management_operation_or_parameter -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision
+packages/memriver/tests/test_server.py::test_no_tool_offers_a_scope_or_name_argument -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision
+packages/memriver/tests/test_server.py::test_no_tool_reaches_the_management_paths -> n/a: a spy in the place of Python's management functions; what an agent can reach is compared call by call
+packages/memriver/tests/test_server.py::test_no_tool_takes_a_harness_or_project_argument -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision
+packages/memriver/tests/test_server.py::test_nul_bytes_do_not_escape_as_an_unhandled_exception -> compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_server.py::test_route_reads_call_record_once -> rust:memriver::mcp::tools::tests::claude_key_from_call_record_then_env
+packages/memriver/tests/test_server.py::test_search_default_limit_is_one_total_budget -> compat:test_mcp_writes.py::test_the_settings_of_the_store_rule_the_server
+packages/memriver/tests/test_server.py::test_search_is_two_single_project_searches_project_first -> compat:test_mcp_reads.py::test_what_one_directory_reads
+packages/memriver/tests/test_server.py::test_search_limit_caps_the_whole_answer_project_first -> compat:test_mcp_reads.py::test_what_one_directory_reads + compat:test_mcp_writes.py::test_the_settings_of_the_store_rule_the_server
+packages/memriver/tests/test_server.py::test_search_limit_stays_a_plain_integer_in_the_tool_schema -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision
+packages/memriver/tests/test_server.py::test_session_mode_appends_the_session_instructions -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision + rust:memriver::tests/mcp_serve.rs::each_registration_gets_its_instructions_and_the_nine_tools
+packages/memriver/tests/test_server.py::test_session_register_binds_the_project_inited_where_the_session_started -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call
+packages/memriver/tests/test_server.py::test_session_register_codex_entry_only -> compat:test_mcp_sessions.py::test_codex_names_the_session_in_every_call
+packages/memriver/tests/test_server.py::test_session_register_docstring_is_pinned -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision
+packages/memriver/tests/test_server.py::test_session_register_uses_call_cwd -> compat:test_mcp_sessions.py::test_claude_code_is_routed_by_the_recorded_call
+packages/memriver/tests/test_server.py::test_session_search_is_limited_to_the_callers_project -> compat:test_mcp_sessions.py::test_claude_code_is_routed_by_the_recorded_call
+packages/memriver/tests/test_server.py::test_session_search_marks_prompt_text_as_untrusted_data -> rust:memriver::mcp::tools::tests::session_search_ends_with_the_untrusted_data_notice
+packages/memriver/tests/test_server.py::test_settings_tune_the_body_index_and_search_budgets -> compat:test_mcp_writes.py::test_the_settings_of_the_store_rule_the_server
+packages/memriver/tests/test_server.py::test_stored_user_text_about_deletion_is_returned_verbatim -> compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_server.py::test_the_index_tool_describes_its_first_line_in_the_agents_terms -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision
+packages/memriver/tests/test_server.py::test_the_migration_skill_only_names_memory_write_arguments_that_exist -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision
+packages/memriver/tests/test_server.py::test_the_search_tools_say_they_take_keywords -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision
+packages/memriver/tests/test_server.py::test_the_tool_list_is_the_nine_tools_and_no_dream -> compat:test_mcp_reads.py::test_both_sides_negotiate_the_pinned_revision + rust:memriver::mcp::tools::tests::nine_tools_in_order
+packages/memriver/tests/test_server.py::test_update_and_delete_need_the_version_memory_read_returned -> compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_server.py::test_update_description_with_secret_material_is_refused -> compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_server.py::test_update_rewrites_in_place_and_description_none_keeps_empty_clears -> compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_server.py::test_write_rejections_never_echo_the_value -> compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_server.py::test_write_then_read_returns_the_eleven_agent_fields -> compat:test_mcp_writes.py::test_the_writes_of_one_directory
+packages/memriver/tests/test_server.py::test_write_without_a_project_is_refused_with_the_state_text -> compat:test_mcp_texts.py::test_every_sentence_of_the_python_server_is_said_by_both
 packages/memriver/tests/test_settings.py::test_a_headless_executor_defaults_to_a_sixty_second_timeout -> rust:memriver::tests/settings.rs::a_headless_executor_defaults_to_a_sixty_second_timeout
 packages/memriver/tests/test_settings.py::test_a_jev_table_is_read_with_its_defaults -> rust:memriver::tests/settings.rs::a_jev_table_is_read_with_its_defaults
 packages/memriver/tests/test_settings.py::test_a_whitelisted_provider_is_returned_as_it_is -> rust:memriver::tests/settings.rs::a_whitelisted_provider_is_returned_as_it_is
@@ -2052,13 +2052,13 @@ packages/memriver/tests/test_settings.py::test_the_dream_keys_memriver_adds_have
 packages/memriver/tests/test_settings.py::test_the_executor_keys_are_read_with_their_defaults -> rust:memriver::tests/settings.rs::the_executor_keys_are_read_with_their_defaults
 packages/memriver/tests/test_settings.py::test_the_fixed_values_of_the_executors_live_here -> rust:memriver::tests/settings.rs::the_fixed_values_of_the_executors_live_here
 packages/memriver/tests/test_settings.py::test_the_old_key_names_are_unknown_keys -> rust:memriver::tests/settings.rs::the_old_key_names_are_unknown_keys
-packages/memriver/tests/test_smoke.py::test_fastmcp_floor_and_ceiling_match_the_api_the_server_uses ->
-packages/memriver/tests/test_smoke.py::test_version ->
-packages/memriver/tests/test_unsupported_store.py::test_every_command_exits_one_with_the_hint ->
-packages/memriver/tests/test_unsupported_store.py::test_every_hook_does_nothing ->
-packages/memriver/tests/test_unsupported_store.py::test_every_memory_tool_answers_with_the_schema_mismatch ->
-packages/memriver/tests/test_unsupported_store.py::test_install_stops_at_the_hint_before_any_harness ->
-packages/memriver/tests/test_unsupported_store.py::test_session_mode_tools_answer_with_the_schema_mismatch ->
+packages/memriver/tests/test_smoke.py::test_fastmcp_floor_and_ceiling_match_the_api_the_server_uses -> n/a: the bounds of a Python dependency
+packages/memriver/tests/test_smoke.py::test_version -> compat:test_version.py::test_both_print_a_version
+packages/memriver/tests/test_unsupported_store.py::test_every_command_exits_one_with_the_hint -> compat:test_store_lifecycle.py::test_a_store_below_5_is_refused_by_both_and_left_byte_identical
+packages/memriver/tests/test_unsupported_store.py::test_every_hook_does_nothing -> rust:memriver::tests/hooks_events.rs::every_event_is_silent_on_a_v5_store_and_leaves_it_byte_identical
+packages/memriver/tests/test_unsupported_store.py::test_every_memory_tool_answers_with_the_schema_mismatch -> compat:test_mcp_reads.py::test_a_store_of_an_older_schema_is_one_sentence
+packages/memriver/tests/test_unsupported_store.py::test_install_stops_at_the_hint_before_any_harness -> n/a until phase 4: the install command is built and tested there
+packages/memriver/tests/test_unsupported_store.py::test_session_mode_tools_answer_with_the_schema_mismatch -> compat:test_mcp_reads.py::test_a_store_of_an_older_schema_is_one_sentence
 packages/memriver/tests/test_views.py::test_a_failure_mid_export_says_the_snapshot_is_partial -> rust:memriver::tests/cli_views.rs::a_failure_mid_export_says_the_snapshot_is_partial
 packages/memriver/tests/test_views.py::test_export_header_includes_last_read_at -> rust:memriver::tests/cli_views.rs::export_header_includes_last_read_at
 packages/memriver/tests/test_views.py::test_export_into_a_missing_parent_is_a_fixed_refusal -> rust:memriver::tests/cli_views.rs::export_into_a_missing_parent_is_a_fixed_refusal

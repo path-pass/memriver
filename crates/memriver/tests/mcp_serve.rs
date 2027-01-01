@@ -364,6 +364,14 @@ fn settings_error_at_start_is_exit_1_with_one_stderr_line() {
         assert_eq!(stderr.matches('\n').count(), 1, "{stderr}");
         assert_eq!(server.line(), None);
     }
+    fs::remove_file(&settings).unwrap();
+    fs::create_dir(&settings).unwrap();
+    let mut server = world.spawn(&["serve"], &[], &world.work);
+    assert_eq!(server.code(), 1);
+    assert_eq!(
+        server.stderr(),
+        "memriver: settings.toml could not be read\n"
+    );
 }
 
 // --- what never reaches stderr ---
