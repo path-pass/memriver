@@ -247,15 +247,20 @@ def test_a_number_python_refuses_is_never_acted_on(case: Case) -> None:
             assert {answer[0] for answer in answers.values()} == {True, False}
 
 
-@pytest.mark.parametrize("method", ["resources/list", "resources/templates/list", "prompts/list"])
-def test_a_list_of_what_there_is_none_of(case: Case, method: str) -> None:
+@pytest.mark.parametrize(("method", "names"), [("tools/list", "tools"), ("prompts/list", "prompts"),
+                                               ("resources/list", "resources"),
+                                               ("resources/templates/list", "resourceTemplates")])
+def test_what_a_request_for_a_list_gets(case: Case, method: str, names: str) -> None:
+    answered = [{}, {"cursor": None}, {"cursor": "x"}, {"cursor": ""}, {"more": 1}, {"_meta": {"progressToken": 1}}]
+    refused = [{"cursor": 7}, {"cursor": True}, {"cursor": {}}, {"_meta": {"progressToken": 1.5}}, {"task": 7}]
     with Servers(case, cwd=case.work / "proj") as both:
-        for params, refused in [*((value, False) for value in ({}, {"cursor": None}, {"cursor": "x"}, {"cursor": ""},
-                                                               {"more": 1}, {"_meta": {"progressToken": 1}})),
-                                *((value, True) for value in ({"cursor": 7}, {"cursor": True}, {"cursor": {}},
-                                                              {"_meta": {"progressToken": 1.5}}, {"task": 7}))]:
+        for params in answered + refused:
             py, rs = (client.ask(method, params) for client in both.clients.values())
-            assert py == rs and ("error" in py) == refused, (params, py, rs)
+            if params in refused:
+                assert py == rs and "error" in py, (params, py, rs)
+            else:
+                py, rs = ([item["name"] for item in answer["result"][names]] for answer in (py, rs))
+                assert py == rs and len(py) == (9 if names == "tools" else 0), (params, py, rs)
 
 
 def test_input_that_ends_early_is_no_failure(case: Case) -> None:

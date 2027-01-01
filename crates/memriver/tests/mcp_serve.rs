@@ -213,17 +213,20 @@ fn what_each_spelling_without_initialize_gets() {
 /// memriver has no resources and no prompts and says so in its capabilities; a client may
 /// ask for the lists all the same, and Codex does, without `initialize`.
 #[test]
-fn a_list_of_what_there_is_none_of_is_empty() {
+fn a_list_is_answered_unless_python_refuses_the_request() {
     let world = world();
-    for (method, member) in [
-        ("resources/list", "resources"),
-        ("resources/templates/list", "resourceTemplates"),
-        ("prompts/list", "prompts"),
+    for (method, member, count) in [
+        ("tools/list", "tools", 9),
+        ("resources/list", "resources", 0),
+        ("resources/templates/list", "resourceTemplates", 0),
+        ("prompts/list", "prompts", 0),
     ] {
         let mut server = world.serve();
-        for params in [json!({}), json!({"cursor": null}), json!({"cursor": "x"})] {
-            let answer = server.ask(request(1, method, params));
-            assert_eq!(answer["result"], json!({member: []}), "{method}: {answer}");
+        let listed = server.ask(request(1, method, json!({})))["result"][member].clone();
+        assert_eq!(listed.as_array().map(Vec::len), Some(count), "{method}");
+        for cursor in [Value::Null, json!("x")] {
+            let answer = server.ask(request(1, method, json!({"cursor": cursor})));
+            assert_eq!(answer["result"], json!({member: listed}), "{method}");
         }
         for (name, value) in [
             ("cursor", json!(7)),
@@ -240,9 +243,9 @@ fn a_list_of_what_there_is_none_of_is_empty() {
         let meta = json!({VERSION: "2026-07-28", CAPABILITIES: {"elicitation": {}}});
         let answer = server.ask(request(1, method, json!({"_meta": meta})));
         let listed = json!({
-            "resultType": "complete", "ttlMs": 0, "cacheScope": "private", member: []
+            "resultType": "complete", "ttlMs": 0, "cacheScope": "private", member: listed
         });
-        assert_eq!(answer["result"], listed, "{method}: {answer}");
+        assert_eq!(answer["result"], listed, "{method}");
         server.finish_quietly();
     }
 }

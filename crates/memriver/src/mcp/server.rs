@@ -83,16 +83,15 @@ fn refused() -> ErrorData {
     ErrorData::invalid_params("Invalid request parameters", Some(json!("")))
 }
 
-/// The empty list of what memriver has none of and does not advertise. A client may ask
-/// all the same: Codex does. What Python refuses is refused, and rmcp drops a `cursor`
+/// The list a client asks for, or the refusal where Python refuses: rmcp drops a `cursor`
 /// that is no text.
-fn none_of<T: Default>(context: &RequestContext<RoleServer>) -> Result<T, ErrorData> {
+fn listed<T>(context: &RequestContext<RoleServer>, list: T) -> Result<T, ErrorData> {
     match context.extensions.get() {
         Some(AsRead(read))
             if may_begin(read)
                 && matches!(read["params"]["cursor"], Value::Null | Value::String(_)) =>
         {
-            Ok(T::default())
+            Ok(list)
         }
         _ => Err(refused()),
     }
@@ -112,17 +111,21 @@ impl ServerHandler for Server {
     async fn list_tools(
         &self,
         _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        Ok(ListToolsResult::with_all_items(self.tools.clone()))
+        let all = ListToolsResult::with_all_items(self.tools.clone());
+        listed(&context, all)
     }
+
+    // memriver has no resources and no prompts and advertises none, but a client may ask all
+    // the same: Codex does.
 
     async fn list_resources(
         &self,
         _request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
-        none_of(&context)
+        listed(&context, ListResourcesResult::default())
     }
 
     async fn list_resource_templates(
@@ -130,7 +133,7 @@ impl ServerHandler for Server {
         _request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
-        none_of(&context)
+        listed(&context, ListResourceTemplatesResult::default())
     }
 
     async fn list_prompts(
@@ -138,7 +141,7 @@ impl ServerHandler for Server {
         _request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListPromptsResult, ErrorData> {
-        none_of(&context)
+        listed(&context, ListPromptsResult::default())
     }
 
     async fn call_tool(
