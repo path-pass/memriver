@@ -12,15 +12,17 @@ sample at 95 %. The memory part sends ten writes for each run, so 2,000. MB is 2
 them is compiled for it.
 
 A run proves itself or says NOT VALID:
-- every call is checked for what it must answer, and the rows it must have left are
-  counted afterwards; one call that fails ends the run;
+- every call is checked for what it must answer, and the rows it must have left are looked
+  at afterwards; one call that fails ends the run;
 - before memory is measured, the measuring is: a probe maps 40 MB and gives them back, and
   both instruments must see that;
 - everything else on the machine together may use a tenth of its cores (IDLE), in the
   seconds before the run and over each part of it; on a busier machine nothing counts;
-- with fewer than 200 runs the numbers only show that the script works.
+- only 200 runs of a case are the workload of the gate: with any other number the script
+  only shows that it works.
 
-Exit code: 0 valid and within every limit, 1 valid and a limit missed, 2 not valid.
+Exit code: 0 valid and within every limit, 1 valid and a limit missed, 2 not valid --
+whatever went wrong.
 """
 
 from __future__ import annotations
@@ -45,6 +47,19 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+
+def _not_valid(*error) -> None:
+    """Python ends with 1 after an error nobody caught, and here 1 is a limit missed."""
+    try:
+        traceback.print_exception(*error)
+        print("NOT VALID: an error, see above")
+    finally:
+        raise SystemExit(2)
+
+
+sys.excepthook = _not_valid
+if not __debug__:
+    raise RuntimeError("every check of this script is an assertion, and this Python leaves them out")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from compat import conftest, harness
 from compat.harness import PY, PY_API, RS, Case, Side, _checked, _repository, run, start
@@ -59,8 +74,8 @@ HARNESSES = ("claude-code", "codex")
 PROSE_BYTES = 16 * 1024
 DENSE_KB = (1, 4, 16, 64)       # memriver looks at no more of a prompt than 64 KB
 # What the gate is, fixed before its numbers were seen. Gated: every case with a limit --
-# a prompt there is one of the mixed texts (about 200 characters, a rule's keyword in two
-# of three), or 16 KB of ordinary prose: 16,384 characters of English or 5,529 of Chinese,
+# a prompt there is one of the mixed texts (about 200 characters, a rule's keyword added on
+# purpose in two of three; how many touch a rule is printed), or 16 KB of ordinary prose: 16,384 characters of English or 5,529 of Chinese,
 # written for this and not cleaned of keywords. Reported only: the repositories whose
 # configuration is left to git, and prompts dense with keywords.
 DENSE = """  The `dense` prompts are no ordinary text: every few lines name another service the scanner has a
@@ -135,7 +150,8 @@ def prose(language: str) -> str:
 
 def mixed_texts(count: int) -> list[str]:
     """A third prose alone, a third with the keyword of one rule -- each rule in turn -- and
-    a third with one of the ten commonest: none of them is refused."""
+    a third with one of the ten commonest: none of them is refused. Half of the
+    prose alone touches one too: `asked` holds `sk`."""
     keywords = _keywords()
     common = [word for word, _ in Counter(word for rule in keywords for word in rule).most_common(10)]
     ends = (lambda n: f"\nThe {keywords[n // 3 % len(keywords)][0]} integration is described in the runbook, entry {n}.",
@@ -180,7 +196,7 @@ def _only_child(pid: int) -> int:
 class Report:
     def __init__(self, runs: int) -> None:
         self.runs, self.build, self.cases, self.parts, self.memory = runs, "", [], [], {}
-        self.invalid = [] if runs >= FULL else [f"{runs} runs of a case, not {FULL}"]
+        self.invalid = [] if runs == FULL else [f"{runs} runs of a case, not {FULL}"]
 
     @contextmanager
     def part(self, name: str) -> Iterator[None]:
@@ -207,8 +223,12 @@ class Report:
 
 # ---------------------------------------------------------------- the store
 
-# the last prompt was read to its end, found harmless and recorded with its text
-SCANNED = "json_extract(recent_prompts, '$[#-1].text') IS NOT NULL"
+
+def preview(prompt: str) -> str:
+    """What is recorded of a prompt: the start of its one line. No proof that all was read."""
+    from memriver_core.models import single_line
+    from memriver_core.settings import SESSION_PROMPT_CHARS
+    return single_line(prompt)[:SESSION_PROMPT_CHARS]
 
 
 @dataclass
@@ -233,6 +253,8 @@ class Bench:
         self.texts = mixed_texts(10 * self.runs)
         self.sandbox = Case(tmp)        # its home and its directories; the stores are copies
         self.work, self.seed = self.sandbox.work, tmp / "seed"
+        above = [str(up) for up in self.work.parents if os.path.lexists(up / ".git")]
+        assert not above, f"no directory here is a plain one: a repository around it, {above}"
         where = {"home": self.sandbox.home, "root": self.seed, "cwd": self.work}
         for name in ("plain", "late"):
             (self.work / name).mkdir()
@@ -252,7 +274,9 @@ class Bench:
         version = _checked(run(RS, ["--version"], **where)).stdout.decode().strip()
         report.build = (f"memriver {version}, sha256 {hashlib.sha256(Path(RS[0]).read_bytes()).hexdigest()[:16]}, "
                         f"macOS {platform.mac_ver()[0]} on {os.cpu_count()} cores")
-        print(report.build)
+        touched = [rules_compiled(text) > 0 for text in self.texts]
+        print(f"{report.build}\nA rule is touched by {sum(touched[:self.runs])} of the {self.runs} mixed prompts and "
+              f"{sum(touched)} of the {len(touched)} texts written")
 
     def side(self, impl: list[str] = RS) -> Side:
         """The binary with a store of its own, as the seed left it."""
@@ -284,6 +308,12 @@ class Bench:
             left = self.count(side, f"sessions AS s WHERE harness = '{case.harness}' "
                                     f"AND session_id LIKE '{case.session}-%' AND {case.left or 1}")
             assert left == (runs if case.left else 0), f"{case.name}: {left} of {runs} runs did their work"
+            if case.left and case.event == "user-prompt-submit":
+                with closing(sqlite3.connect(side.root / "memriver.db")) as conn:
+                    kept = dict(conn.execute("SELECT session_id, json_extract(recent_prompts, '$[#-1].text') "
+                                             "FROM sessions WHERE harness = ?", (case.harness,)))
+                other = [n for n in range(runs) if kept[f"{case.session}-{n}"] != preview(case.payload(n)["prompt"])]
+                assert not other, f"{case.name}: another prompt was recorded in the runs {other}"
             self.report.case(("Python: " if impl == PY else "") + case.name, times, limit)
 
     def new_session(self, name: str, where: str, cwd: Path) -> list[Hook]:
@@ -294,28 +324,28 @@ class Bench:
                      b"memriver index begin", None if lost else "status = 'registered' AND project_id IS NOT NULL"),
                 Hook(name, "user-prompt-submit", f"new, {where}", "n", cwd, lambda n: {"prompt": self.texts[n]},
                      b"" if lost else b"not registered yet",
-                     None if lost else f"status = 'pending' AND candidate_id IS NOT NULL AND prompt_count = 1 AND {SCANNED}")]
+                     None if lost else "status = 'pending' AND candidate_id IS NOT NULL AND prompt_count = 1")]
 
     def prompt(self, name: str, what: str, text: str) -> Hook:
         """The same prompt in a registered session each time."""
         which = f"{what} ({len(text)} characters, {rules_compiled(text)} rules)"
-        return Hook(name, "user-prompt-submit", which, "r", self.work / "plain", lambda n: {"prompt": text}, b"",
-                    f"prompt_count = 6 AND {SCANNED}")
+        return Hook(name, "user-prompt-submit", which, "r", self.work / "plain", lambda n: {"prompt": text}, b"", "prompt_count = 6")
 
     def registered(self, name: str) -> list[Hook]:
         def case(event: str, payload: Callable[[int], dict], says: bytes, left: str) -> Hook:
             return Hook(name, event, "registered", "r", self.work / "plain", payload, says, left)
-        called = "(SELECT count(*) FROM tool_calls AS t WHERE t.session_id = s.session_id)"
+        # Codex names the session in the call itself: there the hook has nothing to do
+        called = "NOT EXISTS (SELECT * FROM tool_calls)" if name == "codex" else \
+            "(SELECT group_concat(harness || ' ' || call_id) FROM tool_calls AS t WHERE t.session_id = s.session_id) " \
+            "= 'claude-code call-' || substr(s.session_id, 3)"
         return [
             case("session-start", lambda n: {"source": "resume"}, b"memriver index begin",
                  f"last_active_at > '{self.seeded}'"),
-            case("user-prompt-submit", lambda n: {"prompt": self.texts[n]}, b"", f"prompt_count = 6 AND {SCANNED}"),
+            case("user-prompt-submit", lambda n: {"prompt": self.texts[n]}, b"", "prompt_count = 6"),
             case("stop", lambda n: {"stop_hook_active": False}, b'"decision": "block"',
                  "last_nudge_prompt_count = 5"),
             case("session-end", lambda n: {}, b"", "ended_at IS NOT NULL"),
-            # Codex names the session in the call itself: there the hook has nothing to do
-            case("pre-tool-use", lambda n: {"tool_use_id": f"call-{n}"}, b"",
-                 f"{called} = {int(name == 'claude-code')}")]
+            case("pre-tool-use", lambda n: {"tool_use_id": f"call-{n}"}, b"", called)]
 
     def all_hooks(self) -> None:
         plain, repo = self.work / "plain", self.work / "repo"
@@ -394,6 +424,10 @@ class Bench:
                 assert call("session_register", f"l-{n}")["header"].startswith("project: late [")
             assert client.close() == 0
         assert self.count(side, "changes") == before + 3 * self.runs
+        for letter, name in (("p", "plain"), ("l", "late")):
+            there = self.count(side, f"sessions AS s JOIN projects AS p ON p.id = s.project_id WHERE p.name = '{name}' "
+                                     f"AND harness = 'codex' AND status = 'registered' AND session_id LIKE '{letter}-%'")
+            assert there == self.runs, f"{there} of {self.runs} sessions {letter}- were registered to {name}"
         for tool, seconds in sorted(times.items()):
             self.report.case(tool, seconds, WARM_MS)
 
@@ -477,9 +511,6 @@ def main() -> int:
         bench.cold_write()
         bench.warm_calls()
         bench.all_hooks()
-    except Exception:  # noqa: BLE001 -- whatever it was, the run is not valid
-        traceback.print_exc()
-        report.invalid.append("a check failed: see above")
     finally:
         conftest.pytest_unconfigure(None)
     if options.out:
