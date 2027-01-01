@@ -350,19 +350,23 @@ class Bench:
     # ------------------------------------------------------------ the server
 
     def cold_write(self) -> None:
-        side, times = self.side(), []
+        side = self.side()
         before = self.count(side, "memories")
-        with self.report.part("cold write"):
-            for n in range(self.runs):
-                began = time.perf_counter()
-                client = Client(side, harness="cursor", cwd=self.work / "plain")
-                client.initialize()
-                wrote = client.call("memory_write", {"content": self.texts[n], "type": "project"})
-                code = client.close()
-                times.append(time.perf_counter() - began)
-                assert (wrote["isError"], code) == (False, 0), (n, wrote, code)
-        assert self.count(side, "memories") == before + self.runs
-        self.report.case("serve, one memory_write, exit", times, COLD_MS)
+        # the second is how Codex and Claude Code open a connection: reported beside the gate
+        for newer, case, limit in [(False, "serve, one memory_write, exit", COLD_MS),
+                                   (True, "the same with server/discover and tools/list", None)]:
+            times = []
+            with self.report.part(f"cold write, {'discover' if newer else 'initialize'}"):
+                for n in range(self.runs):
+                    began = time.perf_counter()
+                    client = Client(side, harness="cursor", cwd=self.work / "plain", newer=newer)
+                    client.open()
+                    wrote = client.call("memory_write", {"content": self.texts[n], "type": "project"})
+                    code = client.close()
+                    times.append(time.perf_counter() - began)
+                    assert (wrote["isError"], code) == (False, 0), (n, wrote, code)
+            self.report.case(case, times, limit)
+        assert self.count(side, "memories") == before + 2 * self.runs
 
     def warm_calls(self) -> None:
         side, times = self.side(), {}
