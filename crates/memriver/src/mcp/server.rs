@@ -1,5 +1,6 @@
 //! The protocol side of the server: what it says of itself, and how a call is let in.
-//! Everything a tool does is in `tools`; nothing of rmcp passes this file and `stdio`.
+//! Everything a tool does is in `tools`. rmcp is used here, in `stdio` and, for the life of
+//! the connection, in the module above; no other file knows it.
 
 use std::sync::Arc;
 
