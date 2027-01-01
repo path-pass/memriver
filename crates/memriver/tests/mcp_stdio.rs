@@ -720,6 +720,19 @@ fn a_cancelled_call_gets_no_response_and_the_connection_stays_usable() {
     assert_eq!(world.bodies(), ["it has begun", "live"]);
 }
 
+/// The SDK's reading; Python ignores such a cancellation.
+#[test]
+fn a_cancellation_with_a_float_is_one_of_the_rounded_number() {
+    let world = world();
+    let (mut server, store) = forty_writes_and(&world, write(41, "41"));
+    server.say(cancel(41).replace("41", "41.0"));
+    server.ping("it is cancelled");
+    drop(store);
+    let (lines, code, stderr) = server.finish();
+    assert_eq!((code, stderr.as_str(), lines.len()), (0, "", 40));
+    assert_eq!(world.bodies(), numbered(40));
+}
+
 #[test]
 fn a_line_cut_inside_a_character_survives_another_answer() {
     let world = world();
